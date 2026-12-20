@@ -2,19 +2,11 @@ package com.islandbar;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -39,17 +31,19 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends Activity implements IslandState.Listener {
+/** AQUA settings: setup checklist, live preview and every customisation option. */
+public class MainActivity extends Activity {
 
-    private static final int BG = 0xFF0A0B0E, CARD = 0xFF131519, CHIP = 0xFF1E2128, LINE = 0xFF262A33,
-            TEXT = 0xFFF4F5F7, SUB = 0xFF8B919C, ACC = 0xFFFFFFFF, OK = 0xFF34C759, WARN = 0xFFFF9F0A;
+    // Light pearlescent palette for the settings screen itself
+    private static final int BG = 0xFFEEF2FB, CARD = 0xD9FFFFFF, CHIP = 0xFFE6EBF7, LINE = 0xFFD5DCEC,
+            TEXT = 0xFF15203B, SUB = 0xFF66708A, ACC = 0xFF4F7CFF, OK = 0xFF2FBF71, WARN = 0xFFFF9F0A;
 
     private SharedPreferences prefs;
     private float dp;
     private LinearLayout col;
     private final List<Runnable> refreshers = new ArrayList<>();
     private final List<View> animated = new ArrayList<>();
-    private TextView demoBtn;
+    private AquaView preview;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -57,9 +51,11 @@ public class MainActivity extends Activity implements IslandState.Listener {
         dp = getResources().getDisplayMetrics().density;
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
+        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFEAF4FF, 0xFFF1EEFF, 0xFFFDF0F7}));
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
         col = new LinearLayout(this);
@@ -72,12 +68,11 @@ public class MainActivity extends Activity implements IslandState.Listener {
         });
         setContentView(scroll);
         build();
-        // Staggered entrance
         for (int i = 0; i < animated.size(); i++) {
             View v = animated.get(i);
             v.setAlpha(0f);
             v.setTranslationY(px(18));
-            v.animate().alpha(1f).translationY(0).setStartDelay(40L * i).setDuration(420)
+            v.animate().alpha(1f).translationY(0).setStartDelay(35L * Math.min(i, 8)).setDuration(420)
                     .setInterpolator(new DecelerateInterpolator(2.2f)).start();
         }
     }
@@ -94,161 +89,183 @@ public class MainActivity extends Activity implements IslandState.Listener {
 
     @Override protected void onResume() {
         super.onResume();
-        IslandState.add(this);
-        for (Runnable r : refreshers) r.run();
-    }
-
-    @Override protected void onPause() {
-        IslandState.remove(this);
-        super.onPause();
-    }
-
-    @Override public void onIslandChanged() {
-        if (demoBtn != null) demoBtn.setText(IslandState.demo && IslandState.title != null ? "Stop music" : "Play music");
+        refreshAll();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        for (Runnable r : refreshers) r.run();
-        prefs.edit().putBoolean(Prefs.NET_LABEL, !prefs.getBoolean(Prefs.NET_LABEL, true)).apply();
-        prefs.edit().putBoolean(Prefs.NET_LABEL, !prefs.getBoolean(Prefs.NET_LABEL, true)).apply();
+        refreshAll();
     }
 
     // ================================================================ layout
 
     private void build() {
         LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(px(4), px(10), px(4), px(18));
-        head.addView(text("IslandBar", 32, TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
-        TextView sub = text("Your status bar, redesigned.", 15, SUB, null);
-        sub.setPadding(0, px(4), 0, 0);
-        head.addView(sub);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(px(4), px(10), px(4), px(14));
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text("AQUA", 34, TEXT, Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setLetterSpacing(0.12f);
+        ht.addView(title);
+        ht.addView(text("Liquid glass island", 14, SUB, null));
+        head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Switch master = new Switch(this);
+        master.setChecked(prefs.getBoolean(Prefs.ENABLED, true));
+        tint(master);
+        master.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(Prefs.ENABLED, on).apply());
+        head.addView(master);
         add(head);
 
         add(previewCard());
 
         // ---- Setup
         LinearLayout setup = card("Setup");
-        setup.addView(step("Status bar overlay", "Accessibility → Downloaded apps → IslandBar → On",
+        setup.addView(step("Island overlay", "Accessibility → Downloaded apps → AQUA → On. Lets AQUA draw at the top of the screen",
                 this::accEnabled, () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        setup.addView(step("Music & notifications", "Shows what's playing and your notification icons",
+        setup.addView(step("Music & notifications", "Notification access, for media sessions and message previews",
                 this::notifEnabled, () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        setup.addView(step("Never close it", "Ignore battery optimisation so the bar is always on",
+        setup.addView(step("Keep running", "Allow AQUA to run in the background (battery optimisation)",
                 this::batteryOk, this::askBattery));
-        setup.addView(step("Autostart (Xiaomi)", "Security → Permissions → Autostart → IslandBar",
-                null, this::openAutostart));
-        setup.addView(step("Battery saver: No restrictions (Xiaomi)", "App battery saver → IslandBar → No restrictions",
-                null, this::openMiuiBattery));
-        setup.addView(step("4G / 5G label", "Optional: lets the bar show your network type",
-                () -> checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
-                () -> requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1)));
-        setup.addView(step("Live music dots", "Optional: the pill's dots dance to your actual music. Android calls this the microphone permission; IslandBar never records",
+        setup.addView(step("Autostart (Xiaomi)", "Security → Permissions → Autostart → AQUA", null, this::openAutostart));
+        setup.addView(step("Battery saver: No restrictions (Xiaomi)", "App battery saver → AQUA → No restrictions", null, this::openMiuiBattery));
+        if (Build.VERSION.SDK_INT >= 31)
+            setup.addView(step("Calls", "Phone permission, so the island can show calls",
+                    () -> checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
+                    () -> requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1)));
+        setup.addView(step("Live equaliser (optional)", "The equaliser follows your actual music. Android calls this the microphone permission; AQUA never records",
                 () -> checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
                 () -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2)));
-        setup.addView(step("Focus tile", "Optional: lets the control card toggle Do Not Disturb",
-                () -> getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted(),
-                () -> open(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))));
-        TextView tip = text("Switch greyed out? Open App info → ⋮ → Allow restricted settings. "
-                + "Also lock IslandBar in Recents (pull its card down) so MIUI never clears it.", 12.5f, SUB, null);
+        setup.addView(step("Allow icon hiding (optional)", "Needs a computer once:\n" + IconHider.ADB + "\nTap to copy the command",
+                () -> IconHider.canWrite(this),
+                () -> {
+                    android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                    android.widget.Toast.makeText(this, "Command copied", android.widget.Toast.LENGTH_SHORT).show();
+                }));
+        TextView tip = text("Switch greyed out? Open App info → ⋮ → Allow restricted settings. On Xiaomi, also lock AQUA in Recents.", 12.5f, SUB, null);
         tip.setPadding(0, px(12), 0, px(10));
         setup.addView(tip);
         setup.addView(pillButton("Open App info", false, v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
 
-        // ---- Appearance
-        LinearLayout look = card("Appearance");
-        look.addView(themeGrid());
-        look.addView(label("Accent"));
-        look.addView(accentRow());
-        look.addView(label("Bar"));
-        look.addView(chips(Themes.BAR_STYLE, Prefs.BAR_STYLE, 0));
-        look.addView(label("Island effect"));
-        look.addView(chips(Themes.EFFECTS, Prefs.EFFECT, 1));
-        look.addView(label("Motion"));
-        look.addView(chips(Themes.MOTION, Prefs.MOTION, 0));
-        look.addView(label("Island position"));
-        look.addView(chips(Themes.ISLAND_POS, Prefs.ISLAND_POS, 0));
+        // ---- Look
+        LinearLayout look = card("Look");
+        look.addView(label("Theme"));
+        look.addView(chips(new String[]{"Light glass", "Dark glass", "AMOLED"}, Prefs.THEME, 0));
+        look.addView(label("Colours"));
+        look.addView(chips(Glass.PALETTE_NAMES, Prefs.PALETTE, 0));
+        look.addView(toggle("Colours from album art", "The island tints itself with the cover's colour", Prefs.ADAPTIVE, true));
+        look.addView(slider("Glass opacity", Prefs.GLASS, 55, 0, 100, "%", false));
+        look.addView(slider("Border glow", Prefs.GLOW, 50, 0, 100, "%", false));
+        look.addView(slider("Bubbles", Prefs.BUBBLES, 4, 0, 8, "", false));
+        look.addView(slider("Bubble size", Prefs.BUBBLE_SIZE, 100, 50, 150, "%", false));
+        look.addView(label("Equaliser"));
+        look.addView(chips(new String[]{"Glass bars", "Liquid wave"}, Prefs.EQ, 0));
 
-        // ---- Status bar
-        LinearLayout sb = card("Status bar");
-        sb.addView(label("Battery"));
-        sb.addView(chips(Themes.BATT_STYLE, Prefs.BATT_STYLE, 0));
-        sb.addView(divider());
-        sb.addView(toggle("Seconds on clock", null, Prefs.SECONDS, false));
-        sb.addView(toggle("Date next to clock", null, Prefs.DATE, false));
-        sb.addView(toggle("24-hour time", null, Prefs.H24, false));
-        sb.addView(toggle("Notification icons", null, Prefs.NOTIF_ICONS, true));
-        sb.addView(toggle("Network speed", "Updates every 2 s while the screen is on", Prefs.NET_SPEED, false));
-        sb.addView(toggle("4G / 5G label", "Needs the optional phone permission above", Prefs.NET_LABEL, true));
-        sb.addView(divider());
-        sb.addView(slider("Bar height", Prefs.BAR_ADJ, 0, -6, 12, "dp", true));
-        sb.addView(slider("Side margins", Prefs.SIDE_PAD, 14, 4, 32, "dp", false));
+        // ---- Size & position
+        LinearLayout size = card("Size & position");
+        size.addView(slider("Width", Prefs.WIDTH, 100, 70, 140, "%", false));
+        size.addView(slider("Height", Prefs.HEIGHT, 0, -6, 10, "dp", true));
+        size.addView(slider("Distance from top", Prefs.Y_OFF, 0, 0, 40, "dp", false));
+        size.addView(slider("Left / right", Prefs.X_OFF, 0, -60, 60, "dp", true));
+        size.addView(slider("Roundness", Prefs.RADIUS, 100, 30, 100, "%", false));
+        size.addView(label("When nothing is happening"));
+        size.addView(chips(new String[]{"Hide", "Tiny orb"}, Prefs.IDLE, 0));
 
-        // ---- Island
-        LinearLayout isl = card("Island");
-        isl.addView(toggle("Music", "Cover art and live equaliser while something plays", Prefs.MEDIA, true));
-        isl.addView(toggle("Notification banners", "New messages drop out of the bar", Prefs.PEEKS, true));
-        isl.addView(toggle("Charging animation", "Plus a low-battery alert at 15%", Prefs.CHARGING, true));
-        isl.addView(toggle("Privacy dots", "Green camera, orange microphone", Prefs.PRIVACY, true));
-        isl.addView(toggle("Colour from album art", null, Prefs.ADAPTIVE, true));
-        isl.addView(slider("Island size", Prefs.SIZE, 100, 80, 130, "%", false));
+        // ---- Show
+        LinearLayout show = card("Show on the island");
+        show.addView(toggle("Music", "Album orb and equaliser while something plays", Prefs.MEDIA, true));
+        show.addView(toggle("Playback controls", "Previous, play/pause and next in the expanded card", Prefs.CONTROLS, true));
+        show.addView(toggle("Song title", "For a few seconds when a song starts", Prefs.SONG_TITLE, true));
+        show.addView(toggle("Audio device", "Headphones or speaker in the expanded card", Prefs.DEVICE, true));
+        show.addView(divider());
+        show.addView(toggle("Notifications", "App icon, count and a short preview", Prefs.NOTIFS, true));
+        View apps = pillButton("Choose apps", false, v -> open(new Intent(this, AppsActivity.class)));
+        show.addView(apps);
+        show.addView(label("Message previews"));
+        show.addView(chips(new String[]{"Show", "Hide when locked", "Always hide"}, Prefs.PREVIEW, 1));
+        show.addView(divider());
+        show.addView(toggle("Charging", "Liquid fill with battery percentage", Prefs.CHARGING, true));
+        show.addView(toggle("Volume", "Glass slider when you change the volume", Prefs.VOLUME, true));
+        show.addView(toggle("Calls", "Incoming and ongoing calls with duration", Prefs.CALLS, true));
+        show.addView(toggle("Timers, stopwatch, alarms", "From your Clock app", Prefs.CLOCK, true));
+        show.addView(toggle("Microphone in use", "Orange wave while an app listens", Prefs.MIC, true));
 
-        // ---- Gestures
-        LinearLayout ges = card("Gestures");
-        ges.addView(toggle("Orb pill only", "The top shows only the glass pill: orb, progress line and audio dots. Turn off for the full status bar", Prefs.MINIMAL, true));
-        ges.addView(toggle("IslandBar panel", "Swipe down opens IslandBar's own notifications and toggles instead of Android's shade", Prefs.OWN_PANEL, true));
-        ges.addView(toggle("Tap bar opens panel", "Tapping the island itself opens the island card", Prefs.TAP_CARD, true));
-        ges.addView(toggle("Split swipe (Android shade only)", "Left: notifications · Right: quick settings, when the IslandBar panel is off", Prefs.SPLIT_SWIPE, true));
-        ges.addView(toggle("Double-tap bar to lock", null, Prefs.DOUBLE_LOCK, false));
-        ges.addView(toggle("Haptics", null, Prefs.HAPTICS, true));
+        // ---- Behaviour
+        LinearLayout beh = card("Behaviour");
+        beh.addView(label("Animation speed"));
+        beh.addView(chips(new String[]{"Gentle", "Normal", "Brisk"}, Prefs.SPEED, 1));
+        beh.addView(label("Double tap on music"));
+        beh.addView(chips(new String[]{"Off", "Play / pause", "Next track"}, Prefs.DOUBLE_TAP, 1));
+        beh.addView(toggle("Haptics", null, Prefs.HAPTICS, true));
+        beh.addView(toggle("Sounds", "Soft click on taps", Prefs.SOUNDS, false));
+        beh.addView(divider());
+        beh.addView(toggle("Battery saver mode", "No looping motion; everything still works", Prefs.SAVER, false));
+        beh.addView(toggle("Automatic below 20%", "Also follows Android's battery saver", Prefs.AUTO_SAVER, true));
+        beh.addView(toggle("Reduced motion", "Gentle fades instead of spinning and flowing", Prefs.REDUCED, false));
+        beh.addView(toggle("Hide in fullscreen", "Videos and games get the whole screen", Prefs.HIDE_FULL, true));
+        beh.addView(toggle("Keep-alive notification", "A silent notification that stops Android closing AQUA", Prefs.KEEP_ALIVE, true));
+        beh.addView(toggle("Hide Android's icons", "Needs 'Allow icon hiding' above. Turn off before uninstalling", Prefs.HIDE_ICONS, false));
+        beh.addView(divider());
+        beh.addView(pillButton("Reset look to defaults", false, v -> { Prefs.reset(this); recreate(); }));
 
-        // ---- Battery
-        LinearLayout bat = card("Battery & behaviour");
-        bat.addView(toggle("Eco mode", "No looping effects. The bar only redraws when something changes", Prefs.ECO, false));
-        bat.addView(toggle("Auto eco below 20%", null, Prefs.AUTO_ECO, true));
-        bat.addView(toggle("Hide in fullscreen", "Videos and games get the whole screen", Prefs.HIDE_FULL, true));
-        bat.addView(toggle("Keep-alive notification", "A silent, hidden notification that stops Android from closing the bar", Prefs.KEEP_ALIVE, true));
-
-        // ---- Try
-        LinearLayout tryit = card("Try it");
-        LinearLayout r1 = row();
-        demoBtn = pillButton("Play music", false, v -> toggleDemo());
-        r1.addView(demoBtn, weight());
-        r1.addView(pillButton("Plug in", false, v -> { if (IslandState.battery < 0) IslandState.battery = 72; IslandState.alert(1, "Charging", null, 3500); }), weight());
-        r1.addView(pillButton("New message", false, v -> IslandState.peek(null, false, "Messages", "Sam: Rooftop at 8? Bring the speaker", null)), weight());
-        tryit.addView(r1);
-        LinearLayout r2 = row();
-        r2.addView(pillButton("Timer 1 min", false, v -> IslandState.addTimer(this, 60_000)), weight());
-        r2.addView(pillButton("Timer 5 min", false, v -> IslandState.addTimer(this, 300_000)), weight());
-        r2.addView(pillButton("Stop timer", false, v -> IslandState.cancelTimer()), weight());
-        tryit.addView(r2);
-
+        // ---- Help
         LinearLayout help = card("How to use");
-        help.addView(text("Swipe down or tap the bar — IslandBar panel: notifications, music, toggles, volume\n"
-                + "Tap the island — island card · Swipe a notification sideways — dismiss\n"
-                + "Swipe up on the island — dismiss\nLong-press — open the playing app, or these settings\n"
-                + "Long-press Wi-Fi / Bluetooth / Timer tiles — settings / cancel\nDrag the progress or volume bar — seek / volume", 13.5f, SUB, null));
+        help.addView(text("Tap the island: open music controls or the message\n"
+                + "Swipe down on it: expand · Swipe up: collapse\n"
+                + "Swipe sideways: dismiss a message, charging or volume\n"
+                + "Double tap music: play / pause (configurable)\n"
+                + "Long-press: these settings", 13.5f, SUB, null));
 
-        TextView foot = text("IslandBar 4.0", 12, 0xFF4A4F59, null);
+        TextView foot = text("AQUA 6.0 · small when idle, informative when active", 12, 0xFF9AA3B8, null);
         foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0, px(22), 0, 0);
+        foot.setPadding(0, px(20), 0, 0);
         add(foot);
     }
 
     private View previewCard() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
         FrameLayout f = new FrameLayout(this);
-        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2B3A67, 0xFF11131C, 0xFF3A1F3D});
+        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2F6BFF, 0xFF1C47C9, 0xFF6A4FE0});
         wall.setCornerRadius(28 * dp);
         f.setBackground(wall);
         f.setClipToOutline(true);
-        BarView preview = new BarView(this, true, null);
-        f.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(150)));
-        TextView hint = text("Live preview · try the buttons below", 12, 0x99FFFFFF, null);
-        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        hl.bottomMargin = px(14);
-        f.addView(hint, hl);
-        f.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(170)));
-        return f;
+        preview = new AquaView(this, true, null);
+        preview.setDemo(0);
+        f.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(230)));
+        box.addView(f, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(230)));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = new LinearLayout(this);
+        hs.addView(r);
+        List<TextView> all = new ArrayList<>();
+        for (int i = 0; i < AquaView.DEMOS.length; i++) {
+            final int idx = i;
+            TextView c = text(AquaView.DEMOS[i], 13, TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            c.setPadding(px(14), px(8), px(14), px(8));
+            c.setOnClickListener(v -> {
+                preview.setDemo(idx);
+                for (int k = 0; k < all.size(); k++) { all.get(k).setBackground(round(k == idx ? ACC : CARD, 18)); all.get(k).setTextColor(k == idx ? 0xFFFFFFFF : TEXT); }
+            });
+            pressable(c);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = px(8);
+            r.addView(c, lp);
+            all.add(c);
+            c.setBackground(round(i == 0 ? ACC : CARD, 18));
+            c.setTextColor(i == 0 ? 0xFFFFFFFF : TEXT);
+        }
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hl.topMargin = px(10);
+        box.addView(hs, hl);
+        return box;
+    }
+
+    private void tint(Switch s) {
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFFFFFFFF}));
+        s.setTrackTintList(new ColorStateList(states, new int[]{ACC, 0xFFC9D1E3}));
     }
 
     // ================================================================ setup helpers
@@ -283,48 +300,12 @@ public class MainActivity extends Activity implements IslandState.Listener {
 
     private void openMiuiBattery() {
         Intent i = new Intent("miui.intent.action.HIDDEN_APPS_CONFIG_ACTIVITY")
-                .putExtra("package_name", getPackageName()).putExtra("package_label", "IslandBar");
+                .putExtra("package_name", getPackageName()).putExtra("package_label", "AQUA");
         if (!open(i)) open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
 
     private boolean open(Intent i) {
         try { startActivity(i); return true; } catch (Exception e) { return false; }
-    }
-
-    private void toggleDemo() {
-        if (IslandState.demo && IslandState.title != null) {
-            IslandState.demo = false;
-            IslandState.title = null;
-            IslandState.art = null;
-            IslandState.setPlaying(false);
-            IslandState.lastPlayAt = 0;
-        } else {
-            IslandState.demo = true;
-            IslandState.controller = null;
-            IslandState.title = "Glass Horizon";
-            IslandState.artist = "Aether Drift";
-            IslandState.duration = 214_000;
-            IslandState.demoPos = 31_000;
-            IslandState.demoPosAt = IslandState.now();
-            IslandState.mediaDismissed = false;
-            IslandState.art = demoArt();
-            IslandState.artColor = IslandState.vividColor(IslandState.art);
-            IslandState.setPlaying(true);
-        }
-        IslandState.changed();
-    }
-
-    private Bitmap demoArt() {
-        Bitmap b = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, 0, 160, 160, 0xFF3A7BFF, 0xFF0B1030, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, 160, 160, p);
-        p.setShader(new RadialGradient(110, 50, 70, 0xCCFF7EB6, 0, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, 160, 160, p);
-        p.setShader(new RadialGradient(40, 120, 60, 0xAA5CE1E6, 0, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, 160, 160, p);
-        return b;
     }
 
     // ================================================================ widgets
@@ -410,7 +391,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
     }
 
     private TextView pillButton(String s, boolean primary, View.OnClickListener l) {
-        TextView b = text(s, 14, primary ? 0xFF0A0B0E : TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView b = text(s, 14, primary ? 0xFFFFFFFF : TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
         b.setBackground(round(primary ? ACC : CHIP, 22));
         b.setPadding(px(16), px(11), px(16), px(11));
@@ -424,7 +405,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, px(9), 0, px(9));
-        TextView dot = text("", 13, 0xFF0A0B0E, Typeface.create("sans-serif", Typeface.BOLD));
+        TextView dot = text("", 13, 0xFFFFFFFF, Typeface.create("sans-serif", Typeface.BOLD));
         dot.setGravity(Gravity.CENTER);
         r.addView(dot, new LinearLayout.LayoutParams(px(24), px(24)));
         LinearLayout t = new LinearLayout(this);
@@ -455,79 +436,6 @@ public class MainActivity extends Activity implements IslandState.Listener {
         return r;
     }
 
-    private View themeGrid() {
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        final List<View> cells = new ArrayList<>();
-        LinearLayout r = null;
-        for (int i = 0; i < Themes.ALL.length; i++) {
-            if (i % 4 == 0) { r = row(); grid.addView(r); }
-            final int idx = i;
-            Themes.T t = Themes.ALL[i];
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER);
-            cell.setPadding(0, px(10), 0, px(9));
-            // Mini status bar swatch
-            View sw = new View(this);
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{t.bar, t.island, t.bar});
-            g.setCornerRadius(10 * dp);
-            g.setStroke(px(1), t.light ? 0x33000000 : (t.accent & 0x00FFFFFF) | 0x88000000);
-            sw.setBackground(g);
-            cell.addView(sw, new LinearLayout.LayoutParams(px(52), px(22)));
-            TextView n = text(t.name, 12, TEXT, null);
-            n.setPadding(0, px(7), 0, 0);
-            cell.addView(n);
-            cell.setOnClickListener(v -> { prefs.edit().putInt(Prefs.THEME, idx).apply(); refreshAll(); });
-            pressable(cell);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.setMargins(px(3), 0, px(3), 0);
-            r.addView(cell, lp);
-            cells.add(cell);
-        }
-        refreshers.add(() -> {
-            int sel = prefs.getInt(Prefs.THEME, 0);
-            for (int i = 0; i < cells.size(); i++) {
-                GradientDrawable bg = round(i == sel ? CHIP : 0x00000000, 16);
-                if (i == sel) bg.setStroke(px(1), 0xFF3A3F4B);
-                cells.get(i).setBackground(bg);
-            }
-        });
-        return grid;
-    }
-
-    private View accentRow() {
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout r = new LinearLayout(this);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        hs.addView(r);
-        final List<TextView> dots = new ArrayList<>();
-        for (int i = 0; i < Themes.ACCENTS.length; i++) {
-            final int idx = i;
-            TextView d = text(i == 0 ? "A" : "", 12, TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            d.setGravity(Gravity.CENTER);
-            d.setOnClickListener(v -> { prefs.edit().putInt(Prefs.ACCENT, idx).apply(); refreshAll(); });
-            pressable(d);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(34), px(34));
-            lp.rightMargin = px(10);
-            r.addView(d, lp);
-            dots.add(d);
-        }
-        refreshers.add(() -> {
-            int sel = prefs.getInt(Prefs.ACCENT, 0);
-            for (int i = 0; i < dots.size(); i++) {
-                GradientDrawable g = new GradientDrawable();
-                g.setShape(GradientDrawable.OVAL);
-                g.setColor(i == 0 ? CHIP : Themes.ACCENTS[i]);
-                g.setStroke(px(i == sel ? 2.5f : 0), TEXT);
-                dots.get(i).setBackground(g);
-                dots.get(i).animate().scaleX(i == sel ? 1.1f : 1f).scaleY(i == sel ? 1.1f : 1f).setDuration(200).start();
-            }
-        });
-        return hs;
-    }
-
     private void refreshAll() { for (Runnable r : refreshers) r.run(); }
 
     private View chips(String[] labels, String key, int def) {
@@ -552,7 +460,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
             int sel = prefs.getInt(key, def);
             for (int i = 0; i < all.size(); i++) {
                 all.get(i).setBackground(round(i == sel ? ACC : CHIP, 20));
-                all.get(i).setTextColor(i == sel ? 0xFF0A0B0E : TEXT);
+                all.get(i).setTextColor(i == sel ? 0xFFFFFFFF : TEXT);
             }
         });
         return hs;
@@ -573,7 +481,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
         sb.setProgress(cur - min);
         val.setText(((signed && cur > 0) ? "+" : "") + cur + " " + unit);
         sb.setProgressTintList(ColorStateList.valueOf(ACC));
-        sb.setThumbTintList(ColorStateList.valueOf(TEXT));
+        sb.setThumbTintList(ColorStateList.valueOf(ACC));
         sb.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
@@ -600,9 +508,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Switch s = new Switch(this);
         s.setChecked(prefs.getBoolean(key, def));
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(states, new int[]{0xFF0A0B0E, 0xFF9AA0AA}));
-        s.setTrackTintList(new ColorStateList(states, new int[]{OK, LINE}));
+        tint(s);
         s.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(key, on).apply());
         r.addView(s);
         r.setOnClickListener(v -> s.toggle());

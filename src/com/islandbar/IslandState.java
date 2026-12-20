@@ -10,8 +10,6 @@ import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,36 +34,44 @@ final class IslandState {
     // Notification peek
     static Drawable peekIcon;
     static boolean peekIconIsPhoto;
-    static String peekApp, peekText;
+    static String peekApp, peekTitle, peekText, peekPkg, peekKey;
     static PendingIntent peekIntent;
-    static long peekUntil;
+    static boolean peekClearable;
+    static long peekUntil, peekAt;
+    static int peekCount;
 
-    // Privacy, battery, torch
-    static boolean camera, mic, torch;
+    // Calls: 0 idle, 1 ringing, 2 in call. voip = an app call (mic in communication mode).
+    static int callState;
+    static boolean voip;
+    static long callStart;
+    static String callName;
+    static PendingIntent callIntent;
+    static boolean callNotif;
+
+    // Clock activity from the Clock app's notifications: 0 none, 1 alarm ringing, 2 timer, 3 stopwatch
+    static int clockKind;
+    static String clockLabel, clockText;
+    static long clockBase;            // wall-clock "when" of a chronometer
+    static boolean clockCountDown;
+    static PendingIntent clockIntent;
+
+    // Device
+    static boolean screenOn = true, mic, powerSave, headset;
+    static String outputName;
     static int battery = -1;
     static boolean charging;
-
-    // System status (filled by StatusMonitor)
-    static boolean screenOn = true;
-    static boolean wifi, wifiValidated, cellSim, cellData, airplane, vpn, bt, btConnected, headset, dnd, alarm, powerSave;
-    static int wifiLevel = 4, cellLevel = 0, ringer = 2;
-    static String netLabel;
-    static long netSpeed = -1;
     static long chargeLeftMs = -1;
-    static float tempC;
 
-    // Status bar notification icons (newest first, one per app)
-    static final List<Drawable> notifIcons = new ArrayList<>();
-    /** Every visible notification, newest first, for the IslandBar panel. */
+    // Volume change (shown for 2 s)
+    static int volLevel, volMax = 15, volStream;
+    static long volUntil;
+
+    /** Every visible notification, newest first (for counts). */
     static final List<android.service.notification.StatusBarNotification> notifs = new ArrayList<>();
     static MediaListener listener;
 
-    // Timer
-    static long timerEnd, timerTotal;
-
-    // Alerts: 1 charging, 2 low battery, 3 timer done, 4 info
+    // Alerts: 1 charging, 2 low battery, 4 unplugged
     static int alertType;
-    static String alertText, alertSub;
     static long alertUntil;
 
     private static boolean posted;
@@ -90,8 +96,9 @@ final class IslandState {
 
     static boolean hasMedia() { return (controller != null || demo) && title != null && !mediaDismissed; }
 
+    /** Playing, or paused for under 2.5 s (so skipping tracks doesn't flicker the island). */
     static boolean mediaActive() {
-        return hasMedia() && (playing || now() - lastPlayAt < 30_000);
+        return hasMedia() && (playing || now() - lastPlayAt < 2500);
     }
 
     static long position() {
@@ -109,55 +116,39 @@ final class IslandState {
     static void setPlaying(boolean p) {
         if (playing && !p) {
             lastPlayAt = now();
-            changedLater(30_100);
+            changedLater(2600);
         }
         if (p) lastPlayAt = now();
         playing = p;
     }
 
-    static void alert(int type, String text, String sub, long ms) {
-        alertType = type; alertText = text; alertSub = sub; alertUntil = now() + ms;
+    static void alert(int type, long ms) {
+        alertType = type; alertUntil = now() + ms;
         changed();
         changedLater(ms + 30);
     }
 
     static void clearAlert() { alertType = 0; alertUntil = 0; changed(); }
 
-    static void peek(Drawable icon, boolean photo, String app, String text, PendingIntent pi) {
-        peekIcon = icon; peekIconIsPhoto = photo; peekApp = app; peekText = text; peekIntent = pi;
-        peekUntil = now() + 4000;
+    static void peek(Drawable icon, boolean photo, String app, String title, String text, String pkg, String key,
+                     PendingIntent pi, boolean clearable) {
+        peekIcon = icon; peekIconIsPhoto = photo; peekApp = app; peekTitle = title; peekText = text;
+        peekPkg = pkg; peekKey = key; peekIntent = pi; peekClearable = clearable;
+        int n = 0;
+        for (android.service.notification.StatusBarNotification s : notifs) if (s.getPackageName().equals(pkg)) n++;
+        peekCount = Math.max(1, n);
+        peekAt = now();
+        peekUntil = peekAt + 4500;
         changed();
-        changedLater(4030);
+        changedLater(4530);
     }
 
     static void clearPeek() { peekUntil = 0; changed(); }
 
-    static boolean timerRunning() { return timerEnd > now(); }
-
-    private static Context timerCtx;
-    private static final Runnable TIMER_DONE = () -> {
-        timerEnd = 0;
-        alert(3, "Time's up", "Tap", 8000);
-        if (timerCtx != null) {
-            Vibrator v = timerCtx.getSystemService(Vibrator.class);
-            if (v != null) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 180, 120, 180, 120, 380}, -1));
-        }
-    };
-
-    static void addTimer(Context c, long ms) {
-        timerCtx = c.getApplicationContext();
-        long n = now();
-        if (timerEnd > n) { timerEnd += ms; timerTotal += ms; }
-        else { timerEnd = n + ms; timerTotal = ms; }
-        H.removeCallbacks(TIMER_DONE);
-        H.postDelayed(TIMER_DONE, timerEnd - n);
+    static void volume(int stream, int level, int max) {
+        volStream = stream; volLevel = level; volMax = Math.max(1, max); volUntil = now() + 2000;
         changed();
-    }
-
-    static void cancelTimer() {
-        H.removeCallbacks(TIMER_DONE);
-        timerEnd = 0;
-        changed();
+        changedLater(2030);
     }
 
     /** Picks the most vivid colour from album art, for the adaptive accent. */

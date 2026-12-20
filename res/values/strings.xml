@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="acc_desc">IslandBar draws a custom status bar over the top of the screen and runs the quick actions you tap (open shade, screenshot, lock). It reads no screen content and sends no data anywhere.</string>
+    <string name="acc_desc">AQUA uses this to draw its liquid-glass island at the top of the screen, above other apps. It does not read screen content, does not observe your actions and sends no data anywhere.</string>
 </resources>

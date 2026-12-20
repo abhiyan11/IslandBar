@@ -1,50 +1,58 @@
-# IslandBar
+# AQUA: Liquid Glass Island for Android
 
-A complete replacement for Android's status bar and notification shade. Clean, minimal and animated, with a live "island" for music, timers, charging and messages. Native Android, plain Java, no libraries, ~80 KB. Tuned for phones without a notch, such as the Redmi K20 Pro.
+A small liquid-glass capsule at the top centre of the screen. It stays hidden (or shows a tiny orb) while nothing is happening, then flows open for music, messages, charging, calls, timers and volume. Tap it for a frosted media card. Native Android, plain Java, no libraries, under 100 KB. Tuned for phones without a notch, such as the Redmi K20 Pro.
+
+<p align="center"><img src="docs/states.png" width="49%"> <img src="docs/expanded.png" width="49%"></p>
 
 ## ⬇️ Download
 
-**[Download IslandBar.apk](https://github.com/abhiyan11/IslandBar/releases/latest/download/IslandBar.apk)** (Android 9 or newer)
+**[Download AQUA.apk](https://github.com/abhiyan11/IslandBar/releases/latest/download/AQUA.apk)** (Android 9 or newer)
+
+> Coming from IslandBar 4.0 or older? Uninstall it first: AQUA is signed with a new key.
 
 ### Setup
-1. Install the APK and open IslandBar.
+1. Install the APK and open **AQUA**.
 2. Follow the **Setup** list in the app:
-   - **Status bar overlay**: Accessibility → Downloaded apps → IslandBar → On
+   - **Island overlay**: Accessibility → Downloaded apps → AQUA → On
    - **Music & notifications**: notification access
-   - **Never close it**: ignore battery optimisation
-   - **Xiaomi / MIUI**: Autostart → IslandBar on, and App battery saver → No restrictions. Lock IslandBar in Recents.
+   - **Keep running**: ignore battery optimisation
+   - **Xiaomi / MIUI**: Autostart → AQUA on, App battery saver → No restrictions, and lock AQUA in Recents
 3. Android 13+: if a switch is greyed out, open **App info → ⋮ → Allow restricted settings**.
 
-## What you get
-**Orb pill (default)**: the top of the screen is just one glass pill. A glowing orb (album art while music plays), a progress line (song progress, or battery level), and five neon dots. The dots dance to your actual music, and turn into an orange voice wave while an app uses the microphone (green while the camera is in use). Turn off "Orb pill only" in settings for the full status bar below.
+## What it shows
+| State | On the island |
+|---|---|
+| Music | Iridescent orb (album art when available) and a glass equaliser that follows your actual music |
+| New song | Title and artist for a few seconds |
+| Notification | App icon, count badge and a short preview. Tap to open, or swipe it away |
+| Charging | Liquid fill rising to your battery level, "Fully charged" at 100%, red on low battery |
+| Volume | Glass slider with percentage |
+| Calls | Incoming and ongoing calls with duration. Tap to return to the call |
+| Clock | Timer, stopwatch and alarm from your Clock app |
+| Microphone | Orange wave while an app is listening |
 
-**Glass bubble panel**: swipe down or tap the pill. Futuristic glass sheet with glowing bubble toggles (Wi-Fi, Bluetooth, Torch, Focus, Timer, Screenshot, Lock, Settings), music, volume and notifications.
+Priority: calls → alarms → volume → messages → charging → timers → music.
 
-**Status bar**: clock (optional seconds and date, with a rolling-digit animation), notification icons, Wi-Fi, signal with 4G/5G, battery (4 styles, charging and power-saver colours), Bluetooth, headphones, alarm, Do Not Disturb, silent/vibrate, VPN, airplane mode, privacy dots for camera and mic, optional network speed. Icons slide in and out when they change.
+## Gestures
+Tap: open the media card or the message · Swipe down: expand · Swipe up: collapse · Swipe sideways: dismiss · Double tap music: play/pause or next track · Long-press: settings
 
-**IslandBar panel** (replaces Android's notification shade): swipe down or tap the bar.
-- Notifications: tap to open, swipe sideways to dismiss, Clear all
-- Music player, 8 quick tiles (Wi-Fi, Bluetooth, Torch, Focus, Timer, Screenshot, Lock, Settings) and a volume slider
-- Hides notification contents while the phone is locked
-
-**Island**: music pill with spinning cover art and equaliser, timer countdown, charging animation, low-battery alert, notification banners. Tap the island for the island card with seek bar and controls.
-
-**Look**: 8 themes (Obsidian, Glass, Frost, Midnight, Moss, Amber, Neon, Sakura) with animated cross-fades, 9 accents or colour from the album art, 3 bar styles, 7 island effects, Bouncy / Snappy / Gentle motion, adjustable bar height, margins and island size.
-
-**Behaviour**: hides in fullscreen video and games; double-tap to lock (optional); haptics.
+## Make it yours
+Light glass, dark glass or AMOLED · 5 colour palettes (Aqua, Ocean, Sunset, Mint, Pearl) or colours from the album art · glass opacity, border glow · bubble count and size · width, height, position and roundness · glass bars or liquid wave equaliser · animation speed · choose which apps can notify · message privacy on the lock screen · haptics and sounds · reset to defaults.
 
 ## Battery
-Everything is event driven: the bar redraws only when something changes, plus once a minute for the clock. Looping effects are throttled, everything stops when the screen is off, and **Eco mode** (automatic below 20%) turns all looping effects off.
+AQUA does nothing while idle: no timers, no polling, and its window shrinks to 1 pixel. It only draws while something moves, caps animation at 30 fps, stops completely with the screen off, and switches to **battery saver mode** (no looping motion) below 20 % or with Android's battery saver on. **Reduced motion** is also available.
 
-## Always running
-IslandBar runs as an accessibility service, which Android restarts after reboots. A silent keep-alive notification stops MIUI from closing it. You can hide that notification by long-pressing it in Android's shade and turning it off; the bar keeps running.
+## Optional: hide Android's own icons
+Run once from a computer, then turn on **Hide Android's icons** in AQUA (turn it off again before uninstalling):
+```
+adb shell pm grant com.islandbar android.permission.WRITE_SECURE_SETTINGS
+```
 
-## Limits
-Without root, no app can uninstall Android's own status bar. IslandBar covers it completely and replaces the shade, so you only ever see IslandBar. Android's panel is still one tap away ("Android panel" at the bottom of the IslandBar panel) for things like brightness.
+## Privacy
+AQUA reads no screen content and sends no data anywhere; it has no internet permission. The microphone permission is only used by Android's audio visualiser to animate the equaliser: nothing is recorded.
 
-## Build
-Needs JDK 17 and Android SDK `platforms;android-35` + `build-tools;35.0.0`. No Gradle:
-
-```bash
-ANDROID_HOME=/path/to/sdk ./build.sh
+## Build from source
+Needs JDK 17 and Android SDK build-tools 35 and platform 35 (no Gradle):
+```
+ANDROID_HOME=/path/to/sdk JAVA_HOME=/path/to/jdk ./build.sh
 ```

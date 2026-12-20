@@ -44,41 +44,61 @@ public class MediaListener extends NotificationListenerService
             msm.addOnActiveSessionsChangedListener(this, cn, IslandState.H);
         } catch (SecurityException ignored) { }
         refresh();
-        rebuildIcons();
+        rescan();
     }
 
-    /** One icon per app, newest first, like the system status bar. Low-importance (silent) ones are skipped. */
-    private void rebuildIcons() {
-        IslandState.notifIcons.clear();
+    /**
+     * Rescans active notifications: keeps the list used for per-app counts, and picks up the
+     * ongoing activities AQUA shows (calls, ringing alarms, timers and stopwatches from the Clock app).
+     */
+    private void rescan() {
         IslandState.notifs.clear();
+        StatusBarNotification call = null, clock = null;
+        int clockKind = 0;
         try {
             StatusBarNotification[] arr = getActiveNotifications();
             if (arr != null) {
-                java.util.Arrays.sort(arr, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+                java.util.Arrays.sort(arr, (x, y) -> Long.compare(y.getPostTime(), x.getPostTime()));
                 for (StatusBarNotification sbn : arr) {
                     Notification n = sbn.getNotification();
                     if (n == null || getPackageName().equals(sbn.getPackageName())) continue;
+                    Bundle ex = n.extras;
+                    if (Notification.CATEGORY_CALL.equals(n.category) && (sbn.isOngoing() || n.fullScreenIntent != null)) {
+                        if (call == null) call = sbn;
+                        continue;
+                    }
+                    boolean chrono = ex != null && ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER);
+                    if (sbn.isOngoing() && (Notification.CATEGORY_ALARM.equals(n.category) || "stopwatch".equals(n.category) || chrono)) {
+                        int k = Notification.CATEGORY_ALARM.equals(n.category) && !chrono ? 1
+                                : ex != null && ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) ? 2 : chrono ? 3 : 1;
+                        if (clock == null || k < clockKind) { clock = sbn; clockKind = k; }
+                        continue;
+                    }
                     if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
-                    if (n.extras != null && n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) continue;
+                    if (ex != null && ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) continue;
                     IslandState.notifs.add(sbn);
-                }
-                RankingMap rm = getCurrentRanking();
-                Ranking r = new Ranking();
-                java.util.HashSet<String> seen = new java.util.HashSet<>();
-                for (StatusBarNotification sbn : arr) {
-                    if (getPackageName().equals(sbn.getPackageName()) || seen.contains(sbn.getPackageName())) continue;
-                    if (rm != null && rm.getRanking(sbn.getKey(), r) && r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN) continue;
-                    Notification n = sbn.getNotification();
-                    if (n == null || n.getSmallIcon() == null) continue;
-                    Drawable d = null;
-                    try { d = n.getSmallIcon().loadDrawable(this); } catch (Exception ignored) { }
-                    if (d == null) continue;
-                    seen.add(sbn.getPackageName());
-                    IslandState.notifIcons.add(d.mutate());
-                    if (IslandState.notifIcons.size() >= 8) break;
                 }
             }
         } catch (Exception ignored) { }
+
+        if (call != null) {
+            CharSequence t = call.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+            IslandState.callName = t != null ? t.toString() : null;
+            IslandState.callIntent = call.getNotification().contentIntent;
+            IslandState.callNotif = true;
+        } else IslandState.callNotif = false;
+
+        if (clock != null) {
+            Notification n = clock.getNotification();
+            CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
+            CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+            IslandState.clockKind = clockKind;
+            IslandState.clockLabel = t != null ? t.toString() : clockKind == 1 ? "Alarm" : clockKind == 2 ? "Timer" : "Stopwatch";
+            IslandState.clockText = x != null ? x.toString() : null;
+            IslandState.clockBase = n.when;
+            IslandState.clockCountDown = clockKind == 2;
+            IslandState.clockIntent = n.contentIntent;
+        } else IslandState.clockKind = 0;
         IslandState.changed();
     }
 
@@ -89,7 +109,6 @@ public class MediaListener extends NotificationListenerService
         unwatchAll();
         IslandState.controller = null;
         IslandState.title = null;
-        IslandState.notifIcons.clear();
         IslandState.changed();
     }
 
@@ -178,8 +197,11 @@ public class MediaListener extends NotificationListenerService
     }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn, RankingMap rm) {
-        rebuildIcons();
+        rescan();
         if (sbn == null || getPackageName().equals(sbn.getPackageName())) return;
+        android.content.SharedPreferences prefs = Prefs.get(this);
+        if (!prefs.getBoolean(Prefs.NOTIFS, true)) return;
+        if (prefs.getStringSet(Prefs.BLOCKED, java.util.Collections.emptySet()).contains(sbn.getPackageName())) return;
         Ranking r = new Ranking();
         if (rm != null && rm.getRanking(sbn.getKey(), r) && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) return;
         Notification n = sbn.getNotification();
@@ -188,11 +210,13 @@ public class MediaListener extends NotificationListenerService
         if ((n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0 && lastText.containsKey(sbn.getKey())) return;
         Bundle ex = n.extras;
         if (ex == null || ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) return;
-        if (Notification.CATEGORY_TRANSPORT.equals(n.category) || Notification.CATEGORY_PROGRESS.equals(n.category)) return;
+        String cat = n.category;
+        if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_PROGRESS.equals(cat)
+                || Notification.CATEGORY_CALL.equals(cat) || Notification.CATEGORY_SERVICE.equals(cat)) return;
         CharSequence t = ex.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence txt = ex.getCharSequence(Notification.EXTRA_TEXT);
         if (t == null && txt == null) return;
-        String line = (t != null ? t : "") + (t != null && txt != null ? " · " : "") + (txt != null ? txt : "");
+        String line = (t != null ? t : "") + "|" + (txt != null ? txt : "");
         String prev = lastText.put(sbn.getKey(), line);
         if (line.equals(prev)) return;
         if (lastText.size() > 200) lastText.clear();
@@ -207,21 +231,21 @@ public class MediaListener extends NotificationListenerService
             int dot = app.lastIndexOf('.');
             if (dot >= 0) app = app.substring(dot + 1);
         }
+        int privacy = prefs.getInt(Prefs.PREVIEW, 1);
+        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+        boolean locked = km != null && km.isKeyguardLocked() && km.isDeviceSecure();
+        boolean hide = privacy == 2 || (privacy == 1 && locked);
         try {
-            Icon large = n.getLargeIcon();
+            Icon large = hide ? null : n.getLargeIcon();
             if (large != null) { icon = large.loadDrawable(this); photo = icon != null; }
             if (icon == null && n.getSmallIcon() != null) {
                 Context pc = createPackageContext(sbn.getPackageName(), 0);
                 icon = n.getSmallIcon().loadDrawable(pc);
             }
         } catch (Exception ignored) { }
-        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
-        if (km != null && km.isKeyguardLocked() && km.isDeviceSecure()) {
-            // Locked: never show message contents or contact photos over the lock screen.
-            line = "New notification · Unlock to view";
-            if (photo) { icon = null; photo = false; }
-        }
-        IslandState.peek(icon, photo, app, line, n.contentIntent);
+        String title = hide ? null : (t != null ? t.toString() : null);
+        String text = hide ? "New notification" : (txt != null ? txt.toString() : null);
+        IslandState.peek(icon, photo, app, title, text, sbn.getPackageName(), sbn.getKey(), n.contentIntent, sbn.isClearable());
     }
 
     /** Dismisses one notification (only clearable ones) or all of them. */
@@ -230,13 +254,13 @@ public class MediaListener extends NotificationListenerService
         if (l != null && sbn != null && sbn.isClearable()) l.cancelNotification(sbn.getKey());
     }
 
-    static void dismissAll() {
+    static void dismissKey(String key) {
         MediaListener l = IslandState.listener;
-        if (l != null) l.cancelAllNotifications();
+        if (l != null && key != null) try { l.cancelNotification(key); } catch (Exception ignored) { }
     }
 
     @Override public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rm) {
         if (sbn != null) lastText.remove(sbn.getKey());
-        rebuildIcons();
+        rescan();
     }
 }

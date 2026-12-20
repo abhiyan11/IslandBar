@@ -8,7 +8,8 @@ import android.graphics.RectF;
 /** Vector glyphs shared by the panel (drawn with Paths so they stay crisp at any size). */
 final class Icons {
     static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, WIFI = 4, BT = 5, TORCH = 6, MOON = 7,
-            TIMER = 8, SHOT = 9, LOCK = 10, GEAR = 11, SPEAKER = 12, PANEL = 13;
+            TIMER = 8, SHOT = 9, LOCK = 10, GEAR = 11, SPEAKER = 12, PANEL = 13,
+            NOTE = 14, PHONE = 15, BOLT = 16, MIC = 17, BELL = 18, HEADPHONES = 19, STOPWATCH = 20;
 
     private static final Path P = new Path(), CUT = new Path();
     private static final RectF R = new RectF();
@@ -107,6 +108,49 @@ final class Icons {
                 stroke(p, 1.6f * dp);
                 c.drawRoundRect(x - s * 0.8f, y - s, x + s * 0.8f, y + s, s * 0.25f, s * 0.25f, p);
                 c.drawLine(x - s * 0.8f, y - s * 0.35f, x + s * 0.8f, y - s * 0.35f, p);
+                break;
+            case NOTE:
+                c.drawCircle(x - s * 0.35f, y + s * 0.6f, s * 0.38f, p);
+                stroke(p, s * 0.2f);
+                c.drawLine(x - s * 0.02f, y + s * 0.6f, x - s * 0.02f, y - s * 0.9f, p);
+                c.drawLine(x - s * 0.02f, y - s * 0.9f, x + s * 0.62f, y - s * 0.55f, p);
+                break;
+            case PHONE:
+                stroke(p, s * 0.5f);
+                R.set(x - s * 0.85f, y - s * 0.85f, x + s * 0.85f, y + s * 0.85f);
+                c.drawArc(R, 115, 130, false, p);
+                break;
+            case BOLT:
+                P.reset(); P.moveTo(x + s * 0.18f, y - s); P.lineTo(x - s * 0.58f, y + s * 0.14f); P.lineTo(x - s * 0.02f, y + s * 0.14f);
+                P.lineTo(x - s * 0.22f, y + s); P.lineTo(x + s * 0.58f, y - s * 0.16f); P.lineTo(x + s * 0.02f, y - s * 0.16f); P.close();
+                c.drawPath(P, p); break;
+            case MIC:
+                c.drawRoundRect(x - s * 0.32f, y - s, x + s * 0.32f, y + s * 0.22f, s * 0.32f, s * 0.32f, p);
+                stroke(p, s * 0.16f);
+                R.set(x - s * 0.6f, y - s * 0.55f, x + s * 0.6f, y + s * 0.5f);
+                c.drawArc(R, 10, 160, false, p);
+                c.drawLine(x, y + s * 0.5f, x, y + s * 0.92f, p);
+                break;
+            case BELL:
+                R.set(x - s * 0.72f, y - s * 0.9f, x + s * 0.72f, y + s * 0.6f);
+                c.drawArc(R, 180, 180, true, p);
+                c.drawRect(x - s * 0.72f, y - s * 0.16f, x + s * 0.72f, y + s * 0.5f, p);
+                c.drawRoundRect(x - s * 0.9f, y + s * 0.42f, x + s * 0.9f, y + s * 0.6f, s * 0.08f, s * 0.08f, p);
+                c.drawCircle(x, y + s * 0.82f, s * 0.18f, p);
+                break;
+            case HEADPHONES:
+                stroke(p, s * 0.18f);
+                R.set(x - s * 0.85f, y - s * 0.85f, x + s * 0.85f, y + s * 0.85f);
+                c.drawArc(R, 180, 180, false, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawRoundRect(x - s * 0.95f, y + s * 0.05f, x - s * 0.5f, y + s * 0.85f, s * 0.15f, s * 0.15f, p);
+                c.drawRoundRect(x + s * 0.5f, y + s * 0.05f, x + s * 0.95f, y + s * 0.85f, s * 0.15f, s * 0.15f, p);
+                break;
+            case STOPWATCH:
+                stroke(p, s * 0.18f);
+                c.drawCircle(x, y + s * 0.12f, s * 0.8f, p);
+                c.drawLine(x, y + s * 0.12f, x + s * 0.35f, y - s * 0.25f, p);
+                c.drawLine(x - s * 0.25f, y - s, x + s * 0.25f, y - s, p);
                 break;
             default: break;
         }
