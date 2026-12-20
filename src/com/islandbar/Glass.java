@@ -26,8 +26,15 @@ final class Glass {
             {0xFFFFC79A, 0xFFFF92BE, 0xFFC0A2FF, 0xFFFF6E7A}, // Sunset
             {0xFF8BF4D4, 0xFF9DE6FF, 0xFFD9FFA6, 0xFF17B98C}, // Mint
             {0xFFE9EDF5, 0xFFC8CFDC, 0xFFFFFFFF, 0xFF7F8AA0}, // Pearl
+            {0xFF00E5FF, 0xFFB14DFF, 0xFFFF3DCB, 0xFF00B3FF}, // Neon
+            {0xFF5CFFB0, 0xFF4DD8FF, 0xFFB18CFF, 0xFF14C48A}, // Aurora
+            {0xFFFFB067, 0xFFFF6A5C, 0xFFFF4D8D, 0xFFFF7A2F}, // Ember
+            {0xFFFFE29A, 0xFFFFC56B, 0xFFFFF1CF, 0xFFE0A030}, // Gold
+            {0xFFFF5C7A, 0xFFB0213F, 0xFFFF9AAE, 0xFFE0234E}, // Crimson
+            {0xFFFFF04D, 0xFF00F0FF, 0xFFFF2E97, 0xFFFF2E97}, // Cyber
+            {0xFFB8C0CC, 0xFF8A94A6, 0xFFE4E8EF, 0xFF5E6A80}, // Graphite
     };
-    static final String[] PALETTE_NAMES = {"Aqua", "Ocean", "Sunset", "Mint", "Pearl"};
+    static final String[] PALETTE_NAMES = {"Aqua", "Ocean", "Sunset", "Mint", "Pearl", "Neon", "Aurora", "Ember", "Gold", "Crimson", "Cyber", "Graphite"};
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 

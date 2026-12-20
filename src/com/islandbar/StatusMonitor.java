@@ -63,9 +63,29 @@ final class StatusMonitor {
                 case Intent.ACTION_SCREEN_OFF: IslandState.screenOn = false; break;
                 case PowerManager.ACTION_POWER_SAVE_MODE_CHANGED: readPowerSave(); break;
                 case VOL_ACTION: onVolume(i); return;
+                case AudioManager.RINGER_MODE_CHANGED_ACTION: onRinger(); return;
                 default: break;
             }
             IslandState.changed();
+        }
+    };
+
+    private int lastRinger = -1;
+    private boolean ready;
+
+    private void onRinger() {
+        if (audio == null) return;
+        int m = audio.getRingerMode();
+        int prev = lastRinger;
+        lastRinger = m;
+        if (!ready || prev == -1 || prev == m || !prefs.getBoolean(Prefs.RINGER, true)) return;
+        IslandState.alert(m == AudioManager.RINGER_MODE_SILENT ? 16 : m == AudioManager.RINGER_MODE_VIBRATE ? 32 : 64, 2200);
+    }
+
+    private android.hardware.camera2.CameraManager cams;
+    private final android.hardware.camera2.CameraManager.TorchCallback torchCb = new android.hardware.camera2.CameraManager.TorchCallback() {
+        @Override public void onTorchModeChanged(String id, boolean enabled) {
+            if (enabled || id.equals(IslandState.torchId)) { IslandState.torch = enabled; IslandState.torchId = id; IslandState.changed(); }
         }
     };
 
@@ -131,8 +151,10 @@ final class StatusMonitor {
                 name = "Headphones";
             }
         }
+        boolean was = IslandState.headset;
         IslandState.headset = head;
         IslandState.outputName = name != null ? name : "Phone speaker";
+        if (ready && head && !was && prefs.getBoolean(Prefs.DEVICE_ALERT, true)) IslandState.alert(8, 2600);
         IslandState.changed();
     }
 
@@ -174,6 +196,7 @@ final class StatusMonitor {
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         f.addAction(VOL_ACTION);
+        f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
         Intent sticky = Build.VERSION.SDK_INT >= 33 ? ctx.registerReceiver(rx, f, Context.RECEIVER_EXPORTED) : ctx.registerReceiver(rx, f);
         if (sticky != null && Intent.ACTION_BATTERY_CHANGED.equals(sticky.getAction())) onBattery(sticky);
         PowerManager pm = ctx.getSystemService(PowerManager.class);
@@ -192,11 +215,19 @@ final class StatusMonitor {
             } catch (Exception ignored) { }
         }
         startCalls();
+        if (audio != null) lastRinger = audio.getRingerMode();
+        try {
+            cams = ctx.getSystemService(android.hardware.camera2.CameraManager.class);
+            if (cams != null) cams.registerTorchCallback(torchCb, IslandState.H);
+        } catch (Exception e) { cams = null; }
+        ready = true;
         IslandState.changed();
     }
 
     private void stop() {
         try { ctx.unregisterReceiver(rx); } catch (Exception ignored) { }
+        try { if (cams != null) cams.unregisterTorchCallback(torchCb); } catch (Exception ignored) { }
+        ready = false;
         try { audio.unregisterAudioDeviceCallback(deviceCb); audio.unregisterAudioRecordingCallback(micCb); } catch (Exception ignored) { }
         try { if (phoneListener != null) tm.listen(phoneListener, PhoneStateListener.LISTEN_NONE); } catch (Exception ignored) { }
     }

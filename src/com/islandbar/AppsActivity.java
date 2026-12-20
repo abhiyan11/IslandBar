@@ -28,7 +28,7 @@ import java.util.Set;
 /** Lets the user choose which apps may show notifications on the island. Loads labels off the UI thread. */
 public class AppsActivity extends Activity {
 
-    private static final int TEXT = 0xFF15203B, SUB = 0xFF66708A, ACC = 0xFF4F7CFF;
+    private static final int TEXT = 0xFFF3F5FA, SUB = 0xFF8B92A5, ACC = 0xFF6C8BFF;
 
     private static final class App { String pkg, label; Drawable icon; }
 
@@ -43,13 +43,12 @@ public class AppsActivity extends Activity {
         prefs = Prefs.get(this);
         dp = getResources().getDisplayMetrics().density;
         blocked = new HashSet<>(prefs.getStringSet(Prefs.BLOCKED, new HashSet<>()));
-        getWindow().setStatusBarColor(0xFFEEF2FB);
-        getWindow().setNavigationBarColor(0xFFEEF2FB);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(0xFF07080D);
+        getWindow().setNavigationBarColor(0xFF07080D);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFEAF4FF, 0xFFF1EEFF, 0xFFFDF0F7}));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B0F1C, 0xFF07080D, 0xFF110A1A}));
         root.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             return in;
@@ -126,7 +125,7 @@ public class AppsActivity extends Activity {
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(px(14), px(10), px(8), px(10));
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xD9FFFFFF);
+            bg.setColor(0xFF12141C);
             bg.setCornerRadius(18 * dp);
             setBackground(bg);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

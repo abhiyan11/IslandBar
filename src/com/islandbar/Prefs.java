@@ -8,16 +8,14 @@ final class Prefs {
     static final String FILE = "aqua";
 
     // Appearance
-    static final String THEME = "theme";           // 0 light glass, 1 dark glass, 2 AMOLED
+    static final String THEME = "theme";           // 0 light glass, 1 dark glass (default), 2 AMOLED
     static final String PALETTE = "palette";       // Glass.PALETTE_NAMES
     static final String ADAPTIVE = "adaptive";     // colours from album art
     static final String GLASS = "glass";           // 0..100 surface opacity
     static final String GLOW = "glow";             // 0..100 border / glow intensity
-    static final String BUBBLES = "bubbles";       // 0..8 floating bubbles
-    static final String BUBBLE_SIZE = "bubbleSize";// 50..150 %
     static final String WIDTH = "width";           // 70..140 %
     static final String HEIGHT = "height";         // -6..+10 dp
-    static final String Y_OFF = "yOff";            // 0..40 dp below the top
+    static final String Y_OFF = "yOff";            // 0..40 dp gap below the top edge (default 6)
     static final String X_OFF = "xOff";            // -60..+60 dp from centre
     static final String RADIUS = "radius";         // 30..100 % of a full capsule
     static final String SPEED = "speed";           // 0 gentle, 1 normal, 2 brisk
@@ -29,6 +27,7 @@ final class Prefs {
     static final String NOTIFS = "notifs", PREVIEW = "preview";  // preview: 0 show, 1 hide when locked, 2 always hide
     static final String BLOCKED = "blockedApps";
     static final String CHARGING = "charging", VOLUME = "volume", CALLS = "calls", CLOCK = "clock", MIC = "mic";
+    static final String TORCH = "torch", RINGER = "ringer", DEVICE_ALERT = "deviceAlert";
 
     // Behaviour
     static final String HAPTICS = "haptics", SOUNDS = "sounds", SAVER = "saver", AUTO_SAVER = "autoSaver";

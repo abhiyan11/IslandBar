@@ -1,6 +1,6 @@
 # AQUA: Liquid Glass Island for Android
 
-A small liquid-glass capsule at the top centre of the screen. It stays hidden (or shows a tiny orb) while nothing is happening, then flows open for music, messages, charging, calls, timers and volume. Tap it for a frosted media card. Native Android, plain Java, no libraries, under 100 KB. Tuned for phones without a notch, such as the Redmi K20 Pro.
+A small liquid-glass capsule floating just below the top of the screen. Smoked dark glass with a neon edge by default (light glass and AMOLED too). It stays hidden while nothing is happening, then flows open for music, messages, charging, calls, timers, volume, earbuds, ringer mode and the flashlight. Tap it for a glass media card. Native Android, plain Java, no libraries, under 100 KB. Tuned for phones without a notch, such as the Redmi K20 Pro.
 
 <p align="center"><img src="docs/states.png" width="49%"> <img src="docs/expanded.png" width="49%"></p>
 
@@ -30,14 +30,20 @@ A small liquid-glass capsule at the top centre of the screen. It stays hidden (o
 | Calls | Incoming and ongoing calls with duration. Tap to return to the call |
 | Clock | Timer, stopwatch and alarm from your Clock app |
 | Microphone | Orange wave while an app is listening |
+| Flashlight | Yellow orb while the torch is on. Tap to turn it off |
+| Silent / vibrate | When you switch the ringer mode |
+| Earbuds | "Connected" with the device name when headphones connect |
 
-Priority: calls → alarms → volume → messages → charging → timers → music.
+Priority: calls → alarms → ringer → volume → messages → charging → earbuds → timers → music → microphone → flashlight.
+
+## Animations
+Liquid "jelly" morph between states · light sweep and accent halo when something new arrives · content slides in as it changes · touch ripple · song-progress ring around the album orb · liquid charging fill · spinning iridescent orb and live equaliser. All animation stops in battery saver and reduced-motion modes.
 
 ## Gestures
-Tap: open the media card or the message · Swipe down: expand · Swipe up: collapse · Swipe sideways: dismiss · Double tap music: play/pause or next track · Long-press: settings
+Tap: open the media card or the message · Swipe down: expand · Swipe up: collapse · Swipe sideways on music: next / previous track · Swipe sideways on anything else: dismiss · Double tap music: play/pause or next track · Long-press: settings
 
 ## Make it yours
-Light glass, dark glass or AMOLED · 5 colour palettes (Aqua, Ocean, Sunset, Mint, Pearl) or colours from the album art · glass opacity, border glow · bubble count and size · width, height, position and roundness · glass bars or liquid wave equaliser · animation speed · choose which apps can notify · message privacy on the lock screen · haptics and sounds · reset to defaults.
+Dark glass (default), AMOLED or light glass · 12 colour themes (Aqua, Ocean, Sunset, Mint, Pearl, Neon, Aurora, Ember, Gold, Crimson, Cyber, Graphite) or colours from the album art · glass opacity, neon edge glow · width, height, gap from the top, left/right position and roundness · glass bars or liquid wave equaliser · animation speed · choose which apps can notify · message privacy on the lock screen · haptics and sounds · reset to defaults.
 
 ## Battery
 AQUA does nothing while idle: no timers, no polling, and its window shrinks to 1 pixel. It only draws while something moves, caps animation at 30 fps, stops completely with the screen off, and switches to **battery saver mode** (no looping motion) below 20 % or with Android's battery saver on. **Reduced motion** is also available.

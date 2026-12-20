@@ -34,9 +34,9 @@ import java.util.List;
 /** AQUA settings: setup checklist, live preview and every customisation option. */
 public class MainActivity extends Activity {
 
-    // Light pearlescent palette for the settings screen itself
-    private static final int BG = 0xFFEEF2FB, CARD = 0xD9FFFFFF, CHIP = 0xFFE6EBF7, LINE = 0xFFD5DCEC,
-            TEXT = 0xFF15203B, SUB = 0xFF66708A, ACC = 0xFF4F7CFF, OK = 0xFF2FBF71, WARN = 0xFFFF9F0A;
+    // Dark glass palette for the settings screen itself
+    private static final int BG = 0xFF07080D, CARD = 0xFF12141C, CHIP = 0xFF1C1F2A, LINE = 0xFF272B38,
+            TEXT = 0xFFF3F5FA, SUB = 0xFF8B92A5, ACC = 0xFF6C8BFF, OK = 0xFF34C77B, WARN = 0xFFFFA733;
 
     private SharedPreferences prefs;
     private float dp;
@@ -51,11 +51,9 @@ public class MainActivity extends Activity {
         dp = getResources().getDisplayMetrics().density;
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFEAF4FF, 0xFFF1EEFF, 0xFFFDF0F7}));
+        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B0F1C, 0xFF07080D, 0xFF110A1A}));
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
         col = new LinearLayout(this);
@@ -151,14 +149,12 @@ public class MainActivity extends Activity {
         // ---- Look
         LinearLayout look = card("Look");
         look.addView(label("Theme"));
-        look.addView(chips(new String[]{"Light glass", "Dark glass", "AMOLED"}, Prefs.THEME, 0));
+        look.addView(chips(new String[]{"Light glass", "Dark glass", "AMOLED"}, Prefs.THEME, 1));
         look.addView(label("Colours"));
         look.addView(chips(Glass.PALETTE_NAMES, Prefs.PALETTE, 0));
         look.addView(toggle("Colours from album art", "The island tints itself with the cover's colour", Prefs.ADAPTIVE, true));
         look.addView(slider("Glass opacity", Prefs.GLASS, 55, 0, 100, "%", false));
         look.addView(slider("Border glow", Prefs.GLOW, 50, 0, 100, "%", false));
-        look.addView(slider("Bubbles", Prefs.BUBBLES, 4, 0, 8, "", false));
-        look.addView(slider("Bubble size", Prefs.BUBBLE_SIZE, 100, 50, 150, "%", false));
         look.addView(label("Equaliser"));
         look.addView(chips(new String[]{"Glass bars", "Liquid wave"}, Prefs.EQ, 0));
 
@@ -166,7 +162,7 @@ public class MainActivity extends Activity {
         LinearLayout size = card("Size & position");
         size.addView(slider("Width", Prefs.WIDTH, 100, 70, 140, "%", false));
         size.addView(slider("Height", Prefs.HEIGHT, 0, -6, 10, "dp", true));
-        size.addView(slider("Distance from top", Prefs.Y_OFF, 0, 0, 40, "dp", false));
+        size.addView(slider("Gap from top", Prefs.Y_OFF, 6, 0, 40, "dp", false));
         size.addView(slider("Left / right", Prefs.X_OFF, 0, -60, 60, "dp", true));
         size.addView(slider("Roundness", Prefs.RADIUS, 100, 30, 100, "%", false));
         size.addView(label("When nothing is happening"));
@@ -190,6 +186,9 @@ public class MainActivity extends Activity {
         show.addView(toggle("Calls", "Incoming and ongoing calls with duration", Prefs.CALLS, true));
         show.addView(toggle("Timers, stopwatch, alarms", "From your Clock app", Prefs.CLOCK, true));
         show.addView(toggle("Microphone in use", "Orange wave while an app listens", Prefs.MIC, true));
+        show.addView(toggle("Flashlight", "Shows while the torch is on. Tap to turn it off", Prefs.TORCH, true));
+        show.addView(toggle("Silent / vibrate", "When you switch the ringer mode", Prefs.RINGER, true));
+        show.addView(toggle("Earbuds & headphones", "When they connect", Prefs.DEVICE_ALERT, true));
 
         // ---- Behaviour
         LinearLayout beh = card("Behaviour");
@@ -213,11 +212,12 @@ public class MainActivity extends Activity {
         LinearLayout help = card("How to use");
         help.addView(text("Tap the island: open music controls or the message\n"
                 + "Swipe down on it: expand · Swipe up: collapse\n"
-                + "Swipe sideways: dismiss a message, charging or volume\n"
+                + "Swipe sideways on music: next / previous track\n"
+                + "Swipe sideways on anything else: dismiss\n"
                 + "Double tap music: play / pause (configurable)\n"
                 + "Long-press: these settings", 13.5f, SUB, null));
 
-        TextView foot = text("AQUA 6.0.1 · small when idle, informative when active", 12, 0xFF9AA3B8, null);
+        TextView foot = text("AQUA 7.0 · small when idle, informative when active", 12, 0xFF9AA3B8, null);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, px(20), 0, 0);
         add(foot);
@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         FrameLayout f = new FrameLayout(this);
-        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2F6BFF, 0xFF1C47C9, 0xFF6A4FE0});
+        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0E1630, 0xFF1A1240, 0xFF2A0F35});
         wall.setCornerRadius(28 * dp);
         f.setBackground(wall);
         f.setClipToOutline(true);

@@ -53,12 +53,12 @@ public class AquaView extends View implements IslandState.Listener,
     }
 
     static final int K_NONE = 0, K_TINY = 1, K_MEDIA = 2, K_SONG = 3, K_PEEK = 4, K_CHARGE = 5,
-            K_VOLUME = 6, K_CALL = 7, K_CLOCK = 8, K_MIC = 9;
+            K_VOLUME = 6, K_CALL = 7, K_CLOCK = 8, K_MIC = 9, K_INFO = 10, K_TORCH = 11;
 
     /** Preview demos for the settings screen. */
-    static final String[] DEMOS = {"Music", "Song", "Message", "Charging", "Call", "Timer", "Volume", "Expanded", "Idle"};
+    static final String[] DEMOS = {"Music", "Song", "Message", "Charging", "Call", "Timer", "Volume", "Expanded", "Idle", "Earbuds", "Silent", "Flashlight"};
 
-    private static final int GREEN = 0xFF34C759, RED = 0xFFFF453A, ORANGE = 0xFFFF9F0A;
+    private static final int GREEN = 0xFF34C759, RED = 0xFFFF453A, ORANGE = 0xFFFF9F0A, YELLOW = 0xFFFFD60A;
 
     private final Host host;
     private final boolean preview;
@@ -67,10 +67,10 @@ public class AquaView extends View implements IslandState.Listener,
     private int demo = 0;
 
     // ---- settings
-    private int theme, palette, bubbleN, eqStyle, idle, doubleTap;
-    private float glassF, glowF, bubbleScale, wScale, hAdj, yOff, radiusF, speed;
+    private int theme, palette, eqStyle, idle, doubleTap;
+    private float glassF, glowF, wScale, hAdj, yOff, radiusF, speed;
     private boolean adaptive, mediaOn, controls, songTitle, deviceOn, callsOn, clockOn, micOn,
-            haptics, sounds, saverPref, autoSaver, reducedPref, hideFull, iconsHidden;
+            haptics, sounds, saverPref, autoSaver, reducedPref, hideFull, iconsHidden, torchOn;
     private int[] pal;
 
     // ---- geometry
@@ -101,8 +101,8 @@ public class AquaView extends View implements IslandState.Listener,
     private final Matrix mx = new Matrix();
     private final RectF rf = new RectF(), card = new RectF();
     private final Path path = new Path(), clip = new Path();
-    private Shader bodyV, tintH, specV, rimD, eqG, fillG;
-    private Bitmap orbCoreS, orbShellS, orbCoreL, orbShellL, bubbleB;
+    private Shader bodyV, tintH, specV, rimD, eqG, fillG, shineG;
+    private Bitmap orbCoreS, orbShellS, orbCoreL, orbShellL;
     private int orbSmallD, orbBigD;
     private Bitmap artSrc;
     private BitmapShader artShader;
@@ -180,16 +180,15 @@ public class AquaView extends View implements IslandState.Listener,
     }
 
     private void loadPrefs() {
-        theme = prefs.getInt(Prefs.THEME, 0);
+        theme = prefs.getInt(Prefs.THEME, 1);
         palette = Math.max(0, Math.min(Glass.PALETTES.length - 1, prefs.getInt(Prefs.PALETTE, 0)));
         adaptive = prefs.getBoolean(Prefs.ADAPTIVE, true);
         glassF = prefs.getInt(Prefs.GLASS, 55) / 100f;
         glowF = prefs.getInt(Prefs.GLOW, 50) / 100f;
-        bubbleN = prefs.getInt(Prefs.BUBBLES, 4);
-        bubbleScale = prefs.getInt(Prefs.BUBBLE_SIZE, 100) / 100f;
         wScale = prefs.getInt(Prefs.WIDTH, 100) / 100f;
         hAdj = prefs.getInt(Prefs.HEIGHT, 0) * dp;
-        yOff = prefs.getInt(Prefs.Y_OFF, 0) * dp;
+        yOff = prefs.getInt(Prefs.Y_OFF, 6) * dp;
+        torchOn = prefs.getBoolean(Prefs.TORCH, true);
         radiusF = prefs.getInt(Prefs.RADIUS, 100) / 100f;
         int sp = prefs.getInt(Prefs.SPEED, 1);
         speed = sp == 0 ? 0.6f : sp == 2 ? 1.6f : 1f;
@@ -210,12 +209,12 @@ public class AquaView extends View implements IslandState.Listener,
         hideFull = prefs.getBoolean(Prefs.HIDE_FULL, true);
         doubleTap = prefs.getInt(Prefs.DOUBLE_TAP, 1);
         iconsHidden = prefs.getBoolean(Prefs.HIDE_ICONS, false) && IconHider.canWrite(getContext());
-        ph = Math.max(20 * dp, sbH - 2 * dp + hAdj);
-        float k = 380 * speed, r = 0.72f;
-        sW.config(k, r); sH.config(k, 0.8f); sVis.config(300 * speed, 0.62f); sExp.config(260 * speed, 0.86f);
-        sFade.config(220 * speed, 1f); sVol.config(260, 1f); sPulse.config(180, 1f);
+        ph = Math.max(22 * dp, Math.min(34 * dp, sbH - 4 * dp) + hAdj);
+        float k = 560 * speed, r = 0.7f;
+        sW.config(k, r); sH.config(k, 0.78f); sVis.config(440 * speed, 0.6f); sExp.config(360 * speed, 0.82f);
+        sFade.config(340 * speed, 1f); sVol.config(320, 1f); sPulse.config(300 * speed, 0.28f);
         buildShaders();
-        orbCoreS = orbCoreL = bubbleB = null;
+        orbCoreS = orbCoreL = null;
         invalidate();
     }
 
@@ -250,26 +249,32 @@ public class AquaView extends View implements IslandState.Listener,
             textC = 0xFF15203B; subC = 0x9915203B;
         } else {
             boolean amoled = theme == 2;
-            float a = amoled ? 0.97f : 0.72f + 0.25f * g;
+            // Smoked glass: translucent graphite with a faint palette tint; AMOLED is near-opaque black.
+            float a = amoled ? 0.98f : 0.62f + 0.33f * g;
             bodyV = new LinearGradient(0, 0, 0, 1, new int[]{
-                    Glass.withA(amoled ? 0xFF050507 : 0xFF2A2F40, (int) (255 * a)),
-                    Glass.withA(amoled ? 0xFF000000 : 0xFF151824, (int) (255 * a)),
-                    Glass.withA(amoled ? 0xFF000000 : 0xFF0D0F17, (int) (255 * a))}, new float[]{0, 0.5f, 1}, Shader.TileMode.CLAMP);
-            tintH = new LinearGradient(0, 0, 1, 0, new int[]{Glass.withA(pal[0], amoled ? 18 : 34), Glass.withA(pal[1], amoled ? 10 : 22), Glass.withA(pal[2], amoled ? 16 : 30)}, null, Shader.TileMode.CLAMP);
-            specV = new LinearGradient(0, 0, 0, 1, amoled ? 0x1AFFFFFF : 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
-            textC = 0xFFFFFFFF; subC = 0x99FFFFFF;
+                    Glass.withA(amoled ? 0xFF0A0A0D : Glass.lerp(0xFF262A38, pal[3], 0.10f), (int) (255 * a)),
+                    Glass.withA(amoled ? 0xFF000000 : 0xFF12141C, (int) (255 * Math.min(1f, a + 0.04f))),
+                    Glass.withA(amoled ? 0xFF000000 : 0xFF0A0B10, (int) (255 * Math.min(1f, a + 0.08f)))}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP);
+            tintH = new LinearGradient(0, 0, 1, 0, new int[]{Glass.withA(pal[0], amoled ? 14 : 30), Glass.withA(pal[1], amoled ? 6 : 14), Glass.withA(pal[2], amoled ? 12 : 26)}, null, Shader.TileMode.CLAMP);
+            specV = new LinearGradient(0, 0, 0, 1, amoled ? 0x1FFFFFFF : 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+            textC = 0xFFF5F7FB; subC = 0x9EE6EAF2;
         }
         int rimA = (int) (90 + 165 * glowF);
-        rimD = new LinearGradient(0, 0, 1, 1, new int[]{
-                Glass.withA(0xFFFFFFFF, light() ? rimA : rimA / 2),
-                Glass.withA(pal[1], light() ? rimA / 2 : rimA / 4),
-                Glass.withA(pal[0], light() ? rimA / 2 : rimA / 4),
-                Glass.withA(0xFFFFFFFF, light() ? (int) (rimA * 0.8f) : rimA / 3)}, new float[]{0, 0.4f, 0.7f, 1}, Shader.TileMode.CLAMP);
+        // Light: white frosted rim. Dark: a neon edge that picks up the palette.
+        rimD = light() ? new LinearGradient(0, 0, 1, 1, new int[]{
+                Glass.withA(0xFFFFFFFF, rimA), Glass.withA(pal[1], rimA / 2), Glass.withA(pal[0], rimA / 2),
+                Glass.withA(0xFFFFFFFF, (int) (rimA * 0.8f))}, new float[]{0, 0.4f, 0.7f, 1}, Shader.TileMode.CLAMP)
+                : new LinearGradient(0, 0, 1, 0, new int[]{
+                Glass.withA(pal[0], (int) (rimA * 0.85f)), Glass.withA(0xFFFFFFFF, rimA / 4), Glass.withA(pal[1], (int) (rimA * 0.55f)),
+                Glass.withA(0xFFFFFFFF, rimA / 5), Glass.withA(pal[2], (int) (rimA * 0.8f))}, new float[]{0, 0.3f, 0.55f, 0.75f, 1}, Shader.TileMode.CLAMP);
+        shineG = new LinearGradient(0, 0, 1, 0, new int[]{0x00FFFFFF, light() ? 0x8CFFFFFF : 0x4DFFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP);
         eqG = new LinearGradient(0, 0, 1, 0, new int[]{pal[3], pal[0], pal[1], pal[2]}, null, Shader.TileMode.CLAMP);
         fillG = new LinearGradient(0, 0, 1, 0, new int[]{0x8034C759, 0x9958E0C8, 0xB38FD8FF}, null, Shader.TileMode.CLAMP);
         int shA = (int) (40 + 70 * glowF);
         shadow.setColor(light() ? 0x01FFFFFF : 0x01000000);
-        shadow.setShadowLayer(10 * dp, 0, 3 * dp, light() ? Glass.withA(pal[3], shA) : Glass.withA(0xFF000000, shA + 40));
+        // Dark themes glow softly in the accent colour instead of casting a grey shadow.
+        shadow.setShadowLayer(light() ? 10 * dp : 12 * dp, 0, light() ? 3 * dp : 2 * dp,
+                light() ? Glass.withA(pal[3], shA) : Glass.withA(pal[3], (int) (shA * 0.9f)));
     }
 
     private void ensureAssets(int smallD, int bigD) {
@@ -283,14 +288,13 @@ public class AquaView extends View implements IslandState.Listener,
             orbCoreL = Glass.orbCore(bigD, pal);
             orbShellL = Glass.orbShell(bigD);
         }
-        if (bubbleB == null) bubbleB = Glass.bubble(Math.round(18 * dp), pal);
     }
 
     // =========================================================== what to show
 
-    private boolean hasMedia() { return preview ? demo <= 2 || demo >= 7 : mediaOn && IslandState.hasMedia(); }
+    private boolean hasMedia() { return preview ? demo <= 2 || demo == 7 || demo == 8 : mediaOn && IslandState.hasMedia(); }
 
-    private boolean playing() { return preview ? demo <= 2 || demo >= 7 : IslandState.playing; }
+    private boolean playing() { return preview ? demo <= 2 || demo == 7 || demo == 8 : IslandState.playing; }
 
     private int pick() {
         if (preview) {
@@ -303,6 +307,8 @@ public class AquaView extends View implements IslandState.Listener,
                 case 5: return K_CLOCK;
                 case 6: return K_VOLUME;
                 case 7: return K_MEDIA;
+                case 9: case 10: return K_INFO;
+                case 11: return K_TORCH;
                 default: return K_TINY;
             }
         }
@@ -313,6 +319,7 @@ public class AquaView extends View implements IslandState.Listener,
         if (call) return K_CALL;
         if (expanded && expandedKind == K_PEEK) return K_PEEK;
         if (clockOn && IslandState.clockKind == 1) return K_CLOCK;
+        if (IslandState.alertUntil > now && IslandState.alertType >= 8) return K_INFO;
         if (IslandState.volUntil > now) return K_VOLUME;
         if (IslandState.peekUntil > now) return K_PEEK;
         if (IslandState.alertUntil > now && IslandState.alertType != 0) return K_CHARGE;
@@ -325,6 +332,7 @@ public class AquaView extends View implements IslandState.Listener,
             return songUntil > now && !expanded ? K_SONG : K_MEDIA;
         }
         if (micOn && IslandState.mic) return K_MIC;
+        if (torchOn && IslandState.torch) return K_TORCH;
         if (idle == 1) return K_TINY;
         return K_NONE;
     }
@@ -344,6 +352,10 @@ public class AquaView extends View implements IslandState.Listener,
                 prevKind = kind;
                 sFade.snap(0);
                 sFade.to(1);
+                if (k != K_NONE) {
+                    fxAt = SystemClock.uptimeMillis();
+                    if (kind != K_NONE) { sPulse.snap(1); sPulse.to(0); }
+                }
                 if (!preview && (k == K_PEEK || k == K_CALL || k == K_CHARGE) && IslandState.peekAt != lastPeekAt) {
                     lastPeekAt = IslandState.peekAt;
                     feedback(HapticFeedbackConstants.CONFIRM);
@@ -404,7 +416,7 @@ public class AquaView extends View implements IslandState.Listener,
                 tp.setTypeface(tfReg);
                 if (t[1] != null) w += 6 * dp + Math.min(tp.measureText(t[1]), 150 * dp);
                 float trail = trailingW(k);
-                base = ph * 1.2f + w + trail + ph * 0.45f;
+                base = ph * 1.3f + w + trail + ph * 0.6f;
                 base = Math.max(ph * 3.6f * wScale, base);
             }
         }
@@ -426,11 +438,11 @@ public class AquaView extends View implements IslandState.Listener,
 
     private float textSize() { return Math.max(11 * dp, Math.min(15 * dp, ph * 0.46f)); }
 
-    private float top() { return preview ? 18 * dp : yOff + Math.max(0, (sbH - ph) / 2f); }
+    private float top() { return preview ? 22 * dp : yOff; }
 
-    private float margin() { return Math.max(12 * dp, 14 * dp * bubbleScale) + 6 * dp; }
+    private float margin() { return 18 * dp; }
 
-    /** Keeps the overlay window just big enough for the island, its bubbles and shadow. */
+    /** Keeps the overlay window just big enough for the island and its glow. */
     private void syncWindow(boolean allowShrink) {
         if (host == null) return;
         boolean hidden = kind == K_NONE && sVis.v < 0.01f;
@@ -496,6 +508,8 @@ public class AquaView extends View implements IslandState.Listener,
     private long loopDelay() {
         if (kind == K_NONE || (!preview && !IslandState.screenOn)) return -1;
         boolean still = saver() || reduced();
+        long nowT = SystemClock.uptimeMillis();
+        if (!still && (nowT - fxAt < FX_MS || nowT - rippleAt < RIPPLE_MS)) return 0;
         boolean musicVisible = (kind == K_MEDIA || kind == K_SONG || (expanded && expandedKind == K_MEDIA)) && playing();
         if (musicVisible) return still ? 1000 : 33;
         if (kind == K_MIC) return still ? -1 : 33;
@@ -508,34 +522,53 @@ public class AquaView extends View implements IslandState.Listener,
 
     // =========================================================== drawing
 
+    private static final long FX_MS = 820, RIPPLE_MS = 520;
+    private long fxAt = -10_000, rippleAt = -10_000;
+    private float rippleX, rippleY;
+
     @Override protected void onDraw(Canvas c) {
         if (kind == K_NONE && sVis.v < 0.005f) return;
         float W = getWidth();
-        float w = sW.v, h = sH.v;
-        float cx = W / 2f, T = top();
-        float L = cx - w / 2f, R = cx + w / 2f, B = T + h;
+        long t = SystemClock.uptimeMillis();
+        boolean still = saver() || reduced();
         float e = clamp01(sExp.v);
+        // Liquid "jelly" response when the content changes: a short wobble in height and width.
+        float wob = still ? 0 : sPulse.v * (1f - e);
+        float w = sW.v * (1f - 0.035f * wob), h = sH.v * (1f + 0.12f * wob);
+        float cx = W / 2f, T = top() + (sH.v - h) / 2f;
+        float L = cx - w / 2f, R = cx + w / 2f, B = T + h;
         float rad = Math.min(h / 2f, ph / 2f * radiusF + e * 26 * dp * radiusF);
         int smallD = Math.round(ph * 1.14f);
         ensureAssets(smallD, Math.round(58 * dp));
-        long t = SystemClock.uptimeMillis();
-        boolean still = saver() || reduced();
 
         if (!still || preview) stepLevels(t);
 
-        // bubbles behind
-        drawBubbles(c, L, T, w, h, t, still, true);
         drawMaterial(c, L, T, R, B, rad);
 
         float compactA = clamp01(1f - e * 2.2f), expA = clamp01((e - 0.45f) / 0.55f);
         if (compactA > 0.01f) {
             float f = clamp01(sFade.v);
+            float slide = still ? 0 : 7 * dp;
             int sv = c.save();
             clip.reset();
             rf.set(L, T, R, B);
             clip.addRoundRect(rf, rad, rad, Path.Direction.CW);
-            if (prevKind != kind && f < 1f && prevKind != K_NONE) drawCompact(c, prevKind, L, T, R, B, (1 - f) * compactA, t, still, true);
+            boolean sliding = prevKind != kind && f < 1f && prevKind != K_NONE;
+            if (sliding) c.clipPath(clip); // keep sliding content inside the glass only while it moves
+            if (sliding) {
+                int s2 = c.save();
+                c.translate(0, -f * slide);
+                drawCompact(c, prevKind, L, T, R, B, (1 - f) * compactA, t, still, true);
+                c.restoreToCount(s2);
+            }
+            int s3 = c.save();
+            if (prevKind != K_NONE) c.translate(0, (1 - f) * slide);
             drawCompact(c, kind, L, T, R, B, (prevKind == K_NONE ? 1f : f) * compactA, t, still, false);
+            c.restoreToCount(s3);
+            c.restoreToCount(sv);
+            sv = c.save();
+            c.clipPath(clip);
+            drawEffects(c, L, T, R, B, rad, t, still);
             c.restoreToCount(sv);
         }
         if (expA > 0.01f) {
@@ -543,7 +576,54 @@ public class AquaView extends View implements IslandState.Listener,
             if (expandedKind == K_PEEK) drawPeekCard(c, expA);
             else drawMediaCard(c, expA, t, still);
         }
-        drawBubbles(c, L, T, w, h, t, still, false);
+        drawHalo(c, L, T, R, B, rad, t, still);
+    }
+
+    /** A light sweep across the glass when something new arrives, and a ripple where you touch. */
+    private void drawEffects(Canvas c, float L, float T, float R, float B, float rad, long t, boolean still) {
+        if (still) return;
+        float w = R - L, h = B - T;
+        long dt = t - fxAt;
+        if (dt >= 0 && dt < FX_MS) {
+            float f = dt / (float) FX_MS;
+            f = 1f - (1f - f) * (1f - f);
+            float bw = Math.max(h * 1.6f, w * 0.28f);
+            float x = L - bw + f * (w + bw);
+            Glass.fit(shineG, mx, x, T, bw, h);
+            p.setShader(shineG);
+            c.drawRect(x, T, x + bw, B, p);
+            p.setShader(null);
+        }
+        long rt = t - rippleAt;
+        if (rt >= 0 && rt < RIPPLE_MS) {
+            float f = rt / (float) RIPPLE_MS;
+            p.setColor(Glass.withA(light() ? 0xFFFFFFFF : accent(), (int) (90 * (1 - f))));
+            c.drawCircle(rippleX, rippleY, 8 * dp + f * Math.max(w, h) * 0.7f, p);
+        }
+    }
+
+    /** Accent halo that expands from the glass edge and fades, so new events catch the eye. */
+    private void drawHalo(Canvas c, float L, float T, float R, float B, float rad, long t, boolean still) {
+        long dt = t - fxAt;
+        if (still || dt < 0 || dt >= FX_MS) return;
+        float f = dt / (float) FX_MS;
+        float grow = (1f - (1f - f) * (1f - f)) * Math.min(6 * dp, Math.max(2 * dp, top() - 1 * dp));
+        rf.set(L - grow, T - grow, R + grow, B + grow);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.6f * dp * (1f - f) + 0.4f * dp);
+        p.setColor(Glass.withA(haloColor(), (int) (200 * (1f - f))));
+        c.drawRoundRect(rf, rad + grow, rad + grow, p);
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    private int haloColor() {
+        switch (kind) {
+            case K_CALL: return GREEN;
+            case K_CHARGE: return (preview ? 1 : IslandState.alertType) == 2 ? RED : GREEN;
+            case K_TORCH: return YELLOW;
+            case K_MIC: return ORANGE;
+            default: return accent();
+        }
     }
 
     private void drawMaterial(Canvas c, float L, float T, float R, float B, float rad) {
@@ -582,28 +662,6 @@ public class AquaView extends View implements IslandState.Listener,
         p.setStyle(Paint.Style.FILL);
     }
 
-    private static final float[][] BUB = {
-            {-0.015f, 0.12f, 0.62f}, {1.02f, 0.86f, 0.5f}, {0.9f, -0.32f, 0.36f}, {0.1f, 1.3f, 0.34f},
-            {0.58f, 1.36f, 0.26f}, {-0.05f, 0.98f, 0.32f}, {1.05f, 0.14f, 0.4f}, {0.34f, -0.36f, 0.26f}};
-
-    private void drawBubbles(Canvas c, float L, float T, float w, float h, long t, boolean still, boolean back) {
-        int n = Math.min(bubbleN, BUB.length);
-        if (n == 0 || bubbleB == null) return;
-        float ref = Math.min(h, ph * 1.4f);
-        for (int i = 0; i < n; i++) {
-            // first two bubbles sit in front of the glass edge, the rest float behind
-            if ((i < 2) == back) continue;
-            float[] b = BUB[i];
-            float d = ref * 0.5f * b[2] * 2f * bubbleScale;
-            float drift = still ? 0 : (float) Math.sin(t / 1000.0 * 0.9 + i * 1.7) * 1.4f * dp;
-            float x = L + b[0] * w, y = T + b[1] * h + drift;
-            rf.set(x - d / 2, y - d / 2, x + d / 2, y + d / 2);
-            p.setAlpha(light() ? 235 : 170);
-            c.drawBitmap(bubbleB, null, rf, p);
-            p.setAlpha(255);
-        }
-    }
-
     // ---- compact content
 
     private void drawCompact(Canvas c, int k, float L, float T, float R, float B, float a, long t, boolean still, boolean old) {
@@ -612,7 +670,7 @@ public class AquaView extends View implements IslandState.Listener,
         float ocx = L + ph * 0.5f;
         float od = ph * 1.14f * Math.min(1f, h / ph);
         int ai = (int) (255 * a);
-        float x0 = L + ph * 1.12f, x1 = R - ph * 0.42f;
+        float x0 = L + ph * 1.3f, x1 = R - ph * 0.5f;
         float rot = still ? 0 : (t % 14000) / 14000f * 360f;
         switch (k) {
             case K_TINY: {
@@ -621,12 +679,14 @@ public class AquaView extends View implements IslandState.Listener,
             }
             case K_MEDIA: {
                 drawOrb(c, ocx, cy, od, playing() ? rot : 0, art() != null ? 1 : 0, 0, -1, ai, false);
+                drawProgressRing(c, ocx, cy, od, ai);
                 Icons.draw(c, p, Icons.NOTE, x0 + ph * 0.32f, cy, ph * 0.26f, Glass.withA(textC, (int) (ai * 0.85f)), dp);
                 drawEq(c, x1 - ph * 1.5f, cy, ph * 1.5f, ph * 0.66f, ai);
                 break;
             }
             case K_SONG: {
                 drawOrb(c, ocx, cy, od, playing() ? rot : 0, art() != null ? 1 : 0, 0, -1, ai, false);
+                drawProgressRing(c, ocx, cy, od, ai);
                 float eqW = ph * 1.3f;
                 drawEq(c, x1 - eqW, cy, eqW, ph * 0.6f, ai);
                 drawTexts(c, k, x0, x1 - eqW - 6 * dp, cy, ai);
@@ -681,6 +741,28 @@ public class AquaView extends View implements IslandState.Listener,
                 drawTexts(c, k, x0, x1, cy, ai);
                 break;
             }
+            case K_INFO: {
+                int type = infoType();
+                int col = type == 16 ? RED : type == 32 ? ORANGE : accent();
+                int glyph = type == 8 ? Icons.HEADPHONES : Icons.BELL;
+                drawOrb(c, ocx, cy, od, 0, 3, col, glyph, ai, false);
+                if (type == 16) { // strike through the bell
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.6f * dp); p.setStrokeCap(Paint.Cap.ROUND);
+                    p.setColor(Glass.withA(0xFFFFFFFF, ai));
+                    c.drawLine(ocx - od * 0.22f, cy - od * 0.22f, ocx + od * 0.22f, cy + od * 0.22f, p);
+                    p.setStyle(Paint.Style.FILL);
+                }
+                drawTexts(c, k, x0, x1, cy, ai);
+                break;
+            }
+            case K_TORCH: {
+                float glow = 0.8f;
+                p.setColor(Glass.withA(YELLOW, (int) (ai * 0.28f * glow)));
+                c.drawCircle(ocx, cy, od * 0.5f + 3 * dp * glow, p);
+                drawOrb(c, ocx, cy, od, 0, 3, YELLOW, Icons.TORCH, ai, false);
+                drawTexts(c, k, x0, x1, cy, ai);
+                break;
+            }
             case K_MIC: {
                 drawOrb(c, ocx, cy, od, 0, 3, ORANGE, Icons.MIC, ai, false);
                 drawWave(c, x0 + 4 * dp, cy, x1 - x0 - 4 * dp, ph * 0.5f, ai, ORANGE);
@@ -688,6 +770,26 @@ public class AquaView extends View implements IslandState.Listener,
             }
             default: break;
         }
+    }
+
+    private int infoType() { return preview ? (demo == 10 ? 16 : 8) : IslandState.alertType; }
+
+    /** Thin accent arc around the album orb showing how far into the song you are. */
+    private void drawProgressRing(Canvas c, float cx, float cy, float d, int a) {
+        long dur = preview ? 214_000 : IslandState.duration;
+        if (dur <= 0) return;
+        float f = clamp01((preview ? 83_000 : IslandState.position()) / (float) dur);
+        float r = d / 2f + 1.6f * dp;
+        rf.set(cx - r, cy - r, cx + r, cy + r);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(1.6f * dp);
+        p.setColor(Glass.withA(0xFFFFFFFF, (int) (a * 0.16f)));
+        c.drawOval(rf, p);
+        p.setColor(Glass.withA(accent(), a));
+        c.drawArc(rf, -90, 360 * f, false, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setStrokeCap(Paint.Cap.BUTT);
     }
 
     private float baseline(float cy) {
@@ -726,7 +828,7 @@ public class AquaView extends View implements IslandState.Listener,
 
     private int chargeColor() {
         int type = preview ? 1 : IslandState.alertType;
-        return type == 2 ? RED : type == 1 ? (light() ? 0xFF1E9E48 : GREEN) : textC;
+        return type == 2 ? RED : type == 1 && light() ? 0xFF1E9E48 : textC;
     }
 
     private int battery() { return preview ? 76 : Math.max(0, IslandState.battery); }
@@ -751,6 +853,14 @@ public class AquaView extends View implements IslandState.Listener,
                 if (IslandState.callState == 1) return new String[]{n != null ? n : "Incoming call", null};
                 return new String[]{n != null ? n : IslandState.voip ? "On a call" : "Call", null};
             }
+            case K_INFO: {
+                int type = infoType();
+                if (type == 8) return new String[]{"Connected", preview ? "Buds Pro" : IslandState.outputName};
+                if (type == 16) return new String[]{"Silent", null};
+                if (type == 32) return new String[]{"Vibrate", null};
+                return new String[]{"Sound on", null};
+            }
+            case K_TORCH: return new String[]{"Flashlight", "on"};
             case K_CLOCK: {
                 if (preview) return new String[]{"Timer", null};
                 return new String[]{IslandState.clockLabel, null};
@@ -1153,6 +1263,7 @@ public class AquaView extends View implements IslandState.Listener,
                 if (kind == K_NONE || !inIsland(x, y)) { if (expanded) collapse(); return false; }
                 tracking = true; longFired = false; seeking = false;
                 downX = x; downY = y; downT = ev.getEventTime();
+                if (!expanded) { rippleX = x; rippleY = y; rippleAt = SystemClock.uptimeMillis(); kick(); }
                 if (expanded) {
                     pressed = hitPlay.contains(x, y) ? hitPlay : hitPrev.contains(x, y) ? hitPrev : hitNext.contains(x, y) ? hitNext
                             : hitOpen.contains(x, y) ? hitOpen : hitDismiss.contains(x, y) ? hitDismiss : null;
@@ -1186,7 +1297,10 @@ public class AquaView extends View implements IslandState.Listener,
                 }
                 if (dy < -24 * dp && Math.abs(dy) > Math.abs(dx)) { onSwipeUp(); return true; }
                 if (dy > 24 * dp && Math.abs(dy) > Math.abs(dx)) { if (!expanded) expandFor(kind); return true; }
-                if (Math.abs(dx) > 36 * dp && Math.abs(dx) > Math.abs(dy)) { dismissTemp(); return true; }
+                if (Math.abs(dx) > 36 * dp && Math.abs(dx) > Math.abs(dy)) {
+                    if (kind == K_MEDIA || kind == K_SONG) skipTrack(dx < 0); else dismissTemp();
+                    return true;
+                }
                 if (Math.abs(dx) > slop || Math.abs(dy) > slop) return true;
                 if (expanded) { onExpandedTap(x, y, was); return true; }
                 boolean dtEnabled = doubleTap != 0 && (kind == K_MEDIA || kind == K_SONG);
@@ -1229,10 +1343,29 @@ public class AquaView extends View implements IslandState.Listener,
             }
             case K_CALL: openCall(); break;
             case K_CLOCK: if (IslandState.clockIntent != null && host != null) host.launch(IslandState.clockIntent); break;
-            case K_CHARGE: IslandState.clearAlert(); break;
+            case K_CHARGE: case K_INFO: IslandState.clearAlert(); break;
+            case K_TORCH: setTorch(false); break;
             case K_TINY: if (mediaOn && IslandState.hasMedia()) expandFor(K_MEDIA); break;
             default: break;
         }
+    }
+
+    /** Swipe left on the music island for the next track, right for the previous one. */
+    private void skipTrack(boolean next) {
+        MediaController mc = IslandState.controller;
+        if (mc == null) return;
+        feedback(HapticFeedbackConstants.CONTEXT_CLICK);
+        if (next) mc.getTransportControls().skipToNext(); else mc.getTransportControls().skipToPrevious();
+        fxAt = SystemClock.uptimeMillis();
+        sPulse.snap(1); sPulse.to(0);
+        kick();
+    }
+
+    private void setTorch(boolean on) {
+        try {
+            android.hardware.camera2.CameraManager cm = getContext().getSystemService(android.hardware.camera2.CameraManager.class);
+            if (cm != null && IslandState.torchId != null) cm.setTorchMode(IslandState.torchId, on);
+        } catch (Exception ignored) { }
     }
 
     private void onDoubleTap() {
@@ -1263,7 +1396,8 @@ public class AquaView extends View implements IslandState.Listener,
                 if (IslandState.peekClearable) MediaListener.dismissKey(IslandState.peekKey);
                 IslandState.clearPeek();
                 break;
-            case K_CHARGE: IslandState.clearAlert(); break;
+            case K_CHARGE: case K_INFO: IslandState.clearAlert(); break;
+            case K_TORCH: setTorch(false); break;
             case K_VOLUME: IslandState.volUntil = 0; IslandState.changed(); break;
             case K_SONG: songUntil = 0; update(true); break;
             default: break;

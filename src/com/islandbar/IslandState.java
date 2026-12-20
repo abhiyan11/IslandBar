@@ -56,7 +56,8 @@ final class IslandState {
     static PendingIntent clockIntent;
 
     // Device
-    static boolean screenOn = true, mic, powerSave, headset;
+    static boolean screenOn = true, mic, powerSave, headset, torch;
+    static String torchId;
     static String outputName;
     static int battery = -1;
     static boolean charging;
@@ -70,7 +71,7 @@ final class IslandState {
     static final List<android.service.notification.StatusBarNotification> notifs = new ArrayList<>();
     static MediaListener listener;
 
-    // Alerts: 1 charging, 2 low battery, 4 unplugged
+    // Alerts: 1 charging, 2 low battery, 4 unplugged, 8 headphones connected, 16 silent, 32 vibrate, 64 sound on
     static int alertType;
     static long alertUntil;
 
