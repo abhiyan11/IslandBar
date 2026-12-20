@@ -146,9 +146,9 @@ final class IslandState {
     static void clearPeek() { peekUntil = 0; changed(); }
 
     static void volume(int stream, int level, int max) {
-        volStream = stream; volLevel = level; volMax = Math.max(1, max); volUntil = now() + 2000;
+        volStream = stream; volLevel = level; volMax = Math.max(1, max); volUntil = now() + 2500;
         changed();
-        changedLater(2030);
+        changedLater(2530);
     }
 
     /** Picks the most vivid colour from album art, for the adaptive accent. */

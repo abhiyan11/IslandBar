@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
                 + "Double tap music: play / pause (configurable)\n"
                 + "Long-press: these settings", 13.5f, SUB, null));
 
-        TextView foot = text("AQUA 6.0 · small when idle, informative when active", 12, 0xFF9AA3B8, null);
+        TextView foot = text("AQUA 6.0.1 · small when idle, informative when active", 12, 0xFF9AA3B8, null);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, px(20), 0, 0);
         add(foot);

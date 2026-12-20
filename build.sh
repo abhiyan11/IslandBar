@@ -10,7 +10,7 @@ mkdir -p "$T"
 rm -rf build && mkdir -p build/gen build/classes build/dex
 $BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -I $JAR --manifest AndroidManifest.xml --java build/gen -o build/unsigned.apk build/res.zip \
-  --min-sdk-version 28 --target-sdk-version 35 --version-code 6 --version-name 6.0
+  --min-sdk-version 28 --target-sdk-version 35 --version-code 7 --version-name 6.0.1
 javac --release 11 -Xlint:-options -nowarn -encoding UTF-8 -cp $JAR -d build/classes $(find src build/gen -name '*.java')
 $BT/d8 --release --min-api 28 --lib $JAR --output build/dex $(find build/classes -name '*.class')
 cp build/unsigned.apk build/with-dex.apk
