@@ -175,7 +175,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
                 + "Long-press timer — cancel it\n"
                 + "Drag the progress bar — seek", 13.5f, SUB, false));
 
-        TextView foot = text("IslandBar 1.0", 12, 0xFF4A5163, false);
+        TextView foot = text("IslandBar 2.0", 12, 0xFF4A5163, false);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, px(18), 0, 0);
         col.addView(foot);
