@@ -19,5 +19,5 @@ A minimalistic Dynamic-Island-style status pill and custom status bar replacemen
 Switch anytime between **Glass**, **Obsidian**, **Frost** (light mode with automatic dark ink), **Midnight**, **Moss**, and **Amber**. Preferences persist in SharedPreferences via `ThemeStore`.
 
 ## Building an Installable APK
-- **Option 1 (No Android Studio — GitHub Actions)**: Push this unzipped folder to a GitHub repo. The included `.github/workflows/build-apk.yml` workflow runs automatically and publishes `IslandBar-debug.apk` under **Actions → Artifacts**.
+- **GitHub Actions**: Every push to `main` builds an installable debug APK. Download `IslandBar-debug.apk` from **Actions → Build Android APK → latest successful run → Artifacts**.
 - **Option 2 (Local)**: Open in Android Studio and click **Build → Build Bundle(s) / APK(s) → Build APK(s)**, or run `./build-apk.sh` (macOS/Linux) / `build-apk.bat` (Windows).
