@@ -37,19 +37,59 @@ public class MediaListener extends NotificationListenerService
     };
 
     @Override public void onListenerConnected() {
+        IslandState.listener = this;
         msm = getSystemService(MediaSessionManager.class);
         cn = new ComponentName(this, MediaListener.class);
         try {
             msm.addOnActiveSessionsChangedListener(this, cn, IslandState.H);
         } catch (SecurityException ignored) { }
         refresh();
+        rebuildIcons();
+    }
+
+    /** One icon per app, newest first, like the system status bar. Low-importance (silent) ones are skipped. */
+    private void rebuildIcons() {
+        IslandState.notifIcons.clear();
+        IslandState.notifs.clear();
+        try {
+            StatusBarNotification[] arr = getActiveNotifications();
+            if (arr != null) {
+                java.util.Arrays.sort(arr, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+                for (StatusBarNotification sbn : arr) {
+                    Notification n = sbn.getNotification();
+                    if (n == null || getPackageName().equals(sbn.getPackageName())) continue;
+                    if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                    if (n.extras != null && n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) continue;
+                    IslandState.notifs.add(sbn);
+                }
+                RankingMap rm = getCurrentRanking();
+                Ranking r = new Ranking();
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                for (StatusBarNotification sbn : arr) {
+                    if (getPackageName().equals(sbn.getPackageName()) || seen.contains(sbn.getPackageName())) continue;
+                    if (rm != null && rm.getRanking(sbn.getKey(), r) && r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN) continue;
+                    Notification n = sbn.getNotification();
+                    if (n == null || n.getSmallIcon() == null) continue;
+                    Drawable d = null;
+                    try { d = n.getSmallIcon().loadDrawable(this); } catch (Exception ignored) { }
+                    if (d == null) continue;
+                    seen.add(sbn.getPackageName());
+                    IslandState.notifIcons.add(d.mutate());
+                    if (IslandState.notifIcons.size() >= 8) break;
+                }
+            }
+        } catch (Exception ignored) { }
+        IslandState.changed();
     }
 
     @Override public void onListenerDisconnected() {
+        if (IslandState.listener == this) IslandState.listener = null;
+        IslandState.notifs.clear();
         if (msm != null) msm.removeOnActiveSessionsChangedListener(this);
         unwatchAll();
         IslandState.controller = null;
         IslandState.title = null;
+        IslandState.notifIcons.clear();
         IslandState.changed();
     }
 
@@ -137,8 +177,11 @@ public class MediaListener extends NotificationListenerService
         IslandState.changed();
     }
 
-    @Override public void onNotificationPosted(StatusBarNotification sbn) {
+    @Override public void onNotificationPosted(StatusBarNotification sbn, RankingMap rm) {
+        rebuildIcons();
         if (sbn == null || getPackageName().equals(sbn.getPackageName())) return;
+        Ranking r = new Ranking();
+        if (rm != null && rm.getRanking(sbn.getKey(), r) && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) return;
         Notification n = sbn.getNotification();
         if (n == null) return;
         if (sbn.isOngoing() || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
@@ -172,10 +215,28 @@ public class MediaListener extends NotificationListenerService
                 icon = n.getSmallIcon().loadDrawable(pc);
             }
         } catch (Exception ignored) { }
+        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+        if (km != null && km.isKeyguardLocked() && km.isDeviceSecure()) {
+            // Locked: never show message contents or contact photos over the lock screen.
+            line = "New notification · Unlock to view";
+            if (photo) { icon = null; photo = false; }
+        }
         IslandState.peek(icon, photo, app, line, n.contentIntent);
     }
 
-    @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+    /** Dismisses one notification (only clearable ones) or all of them. */
+    static void dismiss(StatusBarNotification sbn) {
+        MediaListener l = IslandState.listener;
+        if (l != null && sbn != null && sbn.isClearable()) l.cancelNotification(sbn.getKey());
+    }
+
+    static void dismissAll() {
+        MediaListener l = IslandState.listener;
+        if (l != null) l.cancelAllNotifications();
+    }
+
+    @Override public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rm) {
         if (sbn != null) lastText.remove(sbn.getKey());
+        rebuildIcons();
     }
 }

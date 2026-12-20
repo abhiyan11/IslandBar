@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="acc_desc">IslandBar draws the animated island around your camera cutout. It reads no screen content and collects no data; it is only used to draw over the status bar and to run the quick actions you tap (open shade, screenshot, lock).</string>
+    <string name="acc_desc">IslandBar draws a custom status bar over the top of the screen and runs the quick actions you tap (open shade, screenshot, lock). It reads no screen content and sends no data anywhere.</string>
 </resources>

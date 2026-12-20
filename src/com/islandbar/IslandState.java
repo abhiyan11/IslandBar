@@ -45,6 +45,21 @@ final class IslandState {
     static int battery = -1;
     static boolean charging;
 
+    // System status (filled by StatusMonitor)
+    static boolean screenOn = true;
+    static boolean wifi, wifiValidated, cellSim, cellData, airplane, vpn, bt, btConnected, headset, dnd, alarm, powerSave;
+    static int wifiLevel = 4, cellLevel = 0, ringer = 2;
+    static String netLabel;
+    static long netSpeed = -1;
+    static long chargeLeftMs = -1;
+    static float tempC;
+
+    // Status bar notification icons (newest first, one per app)
+    static final List<Drawable> notifIcons = new ArrayList<>();
+    /** Every visible notification, newest first, for the IslandBar panel. */
+    static final List<android.service.notification.StatusBarNotification> notifs = new ArrayList<>();
+    static MediaListener listener;
+
     // Timer
     static long timerEnd, timerTotal;
 
