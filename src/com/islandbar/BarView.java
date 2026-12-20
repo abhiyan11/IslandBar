@@ -60,7 +60,7 @@ public class BarView extends View implements IslandState.Listener,
     private Themes.T theme, prevTheme;
     private int accentOverride, effect, motion, barStyle, battStyle, islandPos;
     private boolean seconds, showDate, h24, notifIconsOn, netLabelOn, peeksOn, privacyOn, adaptive, mediaOn,
-            hideFull, splitSwipe, tapCard, ownPanel, doubleLock, haptics, ecoPref, autoEco;
+            hideFull, splitSwipe, tapCard, ownPanel, minimal, doubleLock, haptics, ecoPref, autoEco;
     private float barH, sidePad, scale, pillH, iconS, clockSize;
 
     // Springs
@@ -198,6 +198,7 @@ public class BarView extends View implements IslandState.Listener,
         hideFull = prefs.getBoolean(Prefs.HIDE_FULL, true);
         splitSwipe = prefs.getBoolean(Prefs.SPLIT_SWIPE, true);
         ownPanel = prefs.getBoolean(Prefs.OWN_PANEL, true);
+        minimal = prefs.getBoolean(Prefs.MINIMAL, true);
         tapCard = prefs.getBoolean(Prefs.TAP_CARD, true);
         doubleLock = prefs.getBoolean(Prefs.DOUBLE_LOCK, false);
         haptics = prefs.getBoolean(Prefs.HAPTICS, true);
@@ -307,11 +308,16 @@ public class BarView extends View implements IslandState.Listener,
         requestWindow();
         kick();
         invalidate();
+        if (minimal && !preview) {
+            boolean wantViz = IslandState.playing && IslandState.screenOn && barVisible() && !eco();
+            AudioViz.sync(getContext(), wantViz);
+        }
     }
 
     private void requestWindow() {
         if (host == null) return;
         if (sBar.target == 0 && sBar.v < 0.02f) { host.onWindowHeight(1, false); return; }
+        if (minimal) { host.onWindowHeight((int) Math.ceil(barH), true); return; }
         float islandBottom = pillTop() + Math.max(sh.v, sh.target) + (sh.target > pillH * 1.5f || sh.v > pillH * 1.5f ? 24 * dp : 0);
         host.onWindowHeight((int) Math.ceil(Math.max(barH, islandBottom)), true);
     }
@@ -355,6 +361,19 @@ public class BarView extends View implements IslandState.Listener,
         nextWake = Long.MAX_VALUE;
         pal.set(prevTheme, theme, Math.max(0, Math.min(1, sTheme.v)), accentOverride);
         float barA = Math.max(0, Math.min(1, sBar.v));
+        if (minimal) {
+            if (barA > 0.005f) {
+                int save = c.save();
+                c.translate(0, -(1 - barA) * barH);
+                drawOrbPill(c);
+                c.restoreToCount(save);
+            }
+            removeCallbacks(tick);
+            if (barVisible() && IslandState.screenOn && audioActive()) {
+                if (eco()) postDelayed(tick, 1000); else postInvalidateOnAnimation();
+            }
+            return;
+        }
         if (barA > 0.005f) {
             int save = c.save();
             c.translate(0, -(1 - barA) * barH);
@@ -373,6 +392,173 @@ public class BarView extends View implements IslandState.Listener,
             else postDelayed(tick, nextWake);
         }
     }
+
+    // ---------------------------------------------------------------- orb pill (minimal mode)
+
+    private final Paint op = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF orb = new RectF();
+    private Shader pillFill, pillRim, orbShader, orbShine, glowShader, orbBlob;
+    private int glowCol;
+    private float glowR;
+    private float shaderW = -1, shaderH = -1, orbAt = -1;
+    private final float[] dotLv = new float[AudioViz.BANDS];
+    private long lastDotT;
+
+    private boolean audioActive() {
+        return (IslandState.hasMedia() && IslandState.playing) || IslandState.mic;
+    }
+
+    private void drawOrbPill(Canvas c) {
+        float W = getWidth(), H = barH;
+        float top = 1.5f * dp, bot = H - 1.5f * dp, ph = bot - top, r = ph / 2f;
+        // Compact centred pill with the reference's proportions (about 5.6 : 1), sized by "Island size".
+        float pw = Math.min(W - 16 * dp, ph * 5.6f * scale);
+        float L = (W - pw) / 2f, R = L + pw;
+        // Opaque base: nothing of the system bar shows through.
+        c.drawColor(0xFF000000);
+        if (shaderW != W || shaderH != H) {
+            shaderW = W; shaderH = H;
+            pillFill = new LinearGradient(0, top, 0, bot, new int[]{0xFF2A2D35, 0xFF15171C, 0xFF0B0C0F}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            pillRim = new LinearGradient(0, top, 0, bot, 0x66FFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP);
+            orbAt = -1;
+        }
+        // Glass body
+        op.setStyle(Paint.Style.FILL);
+        op.setShader(pillFill);
+        c.drawRoundRect(L, top, R, bot, r, r, op);
+        op.setShader(null);
+        // Rim light
+        op.setStyle(Paint.Style.STROKE);
+        op.setStrokeWidth(Math.max(1f, 0.8f * dp));
+        op.setShader(pillRim);
+        c.drawRoundRect(L + 0.5f, top + 0.5f, R - 0.5f, bot - 0.5f, r, r, op);
+        op.setShader(null);
+        op.setStyle(Paint.Style.FILL);
+
+        long now = SystemClock.uptimeMillis();
+        boolean playing = IslandState.hasMedia() && IslandState.playing;
+        boolean mic = IslandState.mic;
+        // Neon blue like the reference, unless the user picked an accent or album-art colour is on.
+        int blue = accentOverride != 0 ? accentOverride
+                : adaptive && IslandState.hasMedia() && IslandState.artColor != 0 ? IslandState.artColor : 0xFF2F7BFF;
+
+        // Orb (album art while music plays, glowing gradient sphere otherwise)
+        float ocx = L + r, ocy = top + r, orad = ph * 0.36f;
+        float glow = playing ? 0.55f + 0.45f * dotAvg() : mic ? 0.6f : 0.35f;
+        if (glowShader == null || glowCol != blue || glowR != orad) {
+            glowCol = blue; glowR = orad;
+            glowShader = new RadialGradient(0, 0, orad * 2.1f, new int[]{withAlpha(blue, 120), 0x00000000}, null, Shader.TileMode.CLAMP);
+        }
+        int gs = c.save();
+        c.translate(ocx, ocy);
+        op.setShader(glowShader);
+        op.setAlpha((int) (255 * glow));
+        c.drawCircle(0, 0, orad * 2.1f, op);
+        c.restoreToCount(gs);
+        op.setShader(null);
+        op.setAlpha(255);
+        if (IslandState.hasMedia() && IslandState.art != null) {
+            float rot = playing && !eco() ? (now % 16000) / 16000f * 360f : 0;
+            int sv = c.save();
+            c.rotate(rot, ocx, ocy);
+            drawBitmapRounded(c, IslandState.art, ocx - orad, ocy - orad, orad * 2, orad);
+            c.restoreToCount(sv);
+        } else {
+            if (orbAt != orad) {
+                orbAt = orad;
+                orbShader = new RadialGradient(-orad * 0.3f, -orad * 0.3f, orad * 1.45f,
+                        new int[]{0xFF9DB8FF, 0xFF4F6DFF, 0xFF7A4FE6, 0xFFC45CC0}, new float[]{0, 0.35f, 0.7f, 1}, Shader.TileMode.CLAMP);
+                orbBlob = new RadialGradient(orad * 0.42f, orad * 0.38f, orad * 0.75f, new int[]{0xCCFF6FB5, 0x00FF6FB5}, null, Shader.TileMode.CLAMP);
+                orbShine = new RadialGradient(-orad * 0.35f, -orad * 0.4f, orad * 1.1f, new int[]{0xCCFFFFFF, 0x33FFFFFF, 0x00FFFFFF}, new float[]{0, 0.35f, 1}, Shader.TileMode.CLAMP);
+            }
+            float spin = (playing || mic) && !eco() ? (now % 7000) / 7000f * 360f : 20f;
+            int sv = c.save();
+            c.translate(ocx, ocy);
+            c.save();
+            c.rotate(spin);
+            op.setShader(orbShader);
+            c.drawCircle(0, 0, orad, op);
+            op.setShader(orbBlob);
+            c.drawCircle(0, 0, orad, op);
+            c.restore();
+            op.setShader(orbShine);
+            c.drawCircle(0, 0, orad, op);
+            c.restoreToCount(sv);
+            op.setShader(null);
+        }
+        op.setStyle(Paint.Style.STROKE);
+        op.setStrokeWidth(0.8f * dp);
+        op.setColor(0x40FFFFFF);
+        c.drawCircle(ocx, ocy, orad, op);
+        op.setStyle(Paint.Style.FILL);
+
+        // Progress line along the bottom edge: song progress, else battery level.
+        float frac;
+        int lineCol = blue;
+        if (IslandState.hasMedia() && IslandState.duration > 0) frac = clamp01(IslandState.position() / (float) IslandState.duration);
+        else {
+            frac = Math.max(0, IslandState.battery) / 100f;
+            if (IslandState.charging) lineCol = 0xFF34C759;
+            else if (IslandState.battery >= 0 && IslandState.battery <= 15) lineCol = 0xFFFF453A;
+        }
+        float lx0 = L + r * 1.1f, lx1 = R - r * 1.1f, ly = bot - 1.3f * dp;
+        op.setStrokeCap(Paint.Cap.ROUND);
+        op.setStyle(Paint.Style.STROKE);
+        op.setStrokeWidth(1.2f * dp);
+        op.setColor(0x0FFFFFFF);
+        c.drawLine(lx0, ly, lx1, ly, op);
+        if (frac > 0.005f) {
+            op.setColor(withAlpha(lineCol, 45));
+            op.setStrokeWidth(2.6f * dp);
+            c.drawLine(lx0, ly, lx0 + (lx1 - lx0) * frac, ly, op);
+            op.setColor(lineCol);
+            op.setStrokeWidth(1.2f * dp);
+            c.drawLine(lx0, ly, lx0 + (lx1 - lx0) * frac, ly, op);
+        }
+        op.setStyle(Paint.Style.FILL);
+
+        // Dots: still when quiet, live audio bars while music plays, voice wave while the mic is in use.
+        stepDots(now, playing, mic);
+        int dotCol = mic ? 0xFFFF9F0A : IslandState.camera ? 0xFF34C759 : blue;
+        float dr = ph * 0.085f, gap = ph * 0.28f;
+        float x = R - r * 0.85f;
+        for (int i = AudioViz.BANDS - 1; i >= 0; i--) {
+            float base = i == 0 ? dr * 0.8f : dr;
+            float hh = base + dotLv[i] * ph * 0.22f;
+            op.setColor(withAlpha(dotCol, 38));
+            c.drawRoundRect(x - base * 1.45f, ocy - hh - base * 0.45f, x + base * 1.45f, ocy + hh + base * 0.45f, base * 1.45f, base * 1.45f, op);
+            op.setColor(dotCol);
+            c.drawRoundRect(x - base, ocy - hh, x + base, ocy + hh, base, base, op);
+            x -= gap;
+        }
+    }
+
+    private void stepDots(long now, boolean playing, boolean mic) {
+        float dt = lastDotT == 0 ? 0.016f : Math.min(0.1f, (now - lastDotT) / 1000f);
+        lastDotT = now;
+        double t = now / 1000.0;
+        for (int i = 0; i < AudioViz.BANDS; i++) {
+            float target;
+            if (eco()) target = 0;
+            else if (mic && !playing) // speech-like envelope
+                target = (float) Math.max(0, Math.sin(t * 7.3 + i * 0.9) * 0.5 + Math.sin(t * 3.1 + i * 1.7) * 0.35 + 0.15) * (0.55f + 0.45f * (float) Math.abs(Math.sin(t * 1.3)));
+            else if (playing && AudioViz.hasSignal()) target = AudioViz.levels[i];
+            else if (playing)
+                target = (float) (0.25 + 0.75 * Math.abs(Math.sin(t * (3.1 + i * 0.83) + i * 1.7) * 0.6 + Math.sin(t * (5.3 + i * 0.37) + i) * 0.4));
+            else target = 0;
+            target = clamp01(target);
+            float k = 1f - (float) Math.exp(-dt * (target > dotLv[i] ? 28 : 10));
+            dotLv[i] += (target - dotLv[i]) * k;
+        }
+    }
+
+    private float dotAvg() {
+        float s = 0;
+        for (float v : dotLv) s += v;
+        return s / dotLv.length;
+    }
+
+    private static int withAlpha(int c, int a) { return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, a)) << 24); }
 
     // ---------------------------------------------------------------- bar
 
@@ -1470,6 +1656,7 @@ public class BarView extends View implements IslandState.Listener,
 
     private void onSingleTap() {
         tick();
+        if (minimal) { if (host != null) host.openPanel(); return; }
         if (mode == PEEK) {
             PendingIntent pi = IslandState.peekIntent;
             IslandState.clearPeek();

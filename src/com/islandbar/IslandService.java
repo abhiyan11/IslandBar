@@ -207,6 +207,7 @@ public class IslandService extends AccessibilityService implements BarView.Host,
     @Override public void onInterrupt() { }
 
     @Override public void onDestroy() {
+        AudioViz.sync(this, false);
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         if (bar != null) try { wm.removeView(bar); } catch (Exception ignored) { }
         if (probe != null) try { wm.removeView(probe); } catch (Exception ignored) { }

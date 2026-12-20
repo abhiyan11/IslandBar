@@ -143,6 +143,9 @@ public class MainActivity extends Activity implements IslandState.Listener {
         setup.addView(step("4G / 5G label", "Optional: lets the bar show your network type",
                 () -> checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
                 () -> requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1)));
+        setup.addView(step("Live music dots", "Optional: the pill's dots dance to your actual music. Android calls this the microphone permission; IslandBar never records",
+                () -> checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+                () -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2)));
         setup.addView(step("Focus tile", "Optional: lets the control card toggle Do Not Disturb",
                 () -> getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted(),
                 () -> open(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))));
@@ -192,6 +195,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
 
         // ---- Gestures
         LinearLayout ges = card("Gestures");
+        ges.addView(toggle("Orb pill only", "The top shows only the glass pill: orb, progress line and audio dots. Turn off for the full status bar", Prefs.MINIMAL, true));
         ges.addView(toggle("IslandBar panel", "Swipe down opens IslandBar's own notifications and toggles instead of Android's shade", Prefs.OWN_PANEL, true));
         ges.addView(toggle("Tap bar opens panel", "Tapping the island itself opens the island card", Prefs.TAP_CARD, true));
         ges.addView(toggle("Split swipe (Android shade only)", "Left: notifications · Right: quick settings, when the IslandBar panel is off", Prefs.SPLIT_SWIPE, true));
@@ -225,7 +229,7 @@ public class MainActivity extends Activity implements IslandState.Listener {
                 + "Swipe up on the island — dismiss\nLong-press — open the playing app, or these settings\n"
                 + "Long-press Wi-Fi / Bluetooth / Timer tiles — settings / cancel\nDrag the progress or volume bar — seek / volume", 13.5f, SUB, null));
 
-        TextView foot = text("IslandBar 3.0", 12, 0xFF4A4F59, null);
+        TextView foot = text("IslandBar 4.0", 12, 0xFF4A4F59, null);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, px(22), 0, 0);
         add(foot);

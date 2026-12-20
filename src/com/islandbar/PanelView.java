@@ -76,7 +76,7 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
     private ImageView mediaArt;
     private TextView mediaTitle, mediaArtist;
     private IconView playBtn;
-    private final IconView[] tileIcons = new IconView[8];
+    private final Bubble[] tileIcons = new Bubble[8];
     private final TextView[] tileLabels = new TextView[8];
     private final View[] tiles = new View[8];
     private SeekBar volume;
@@ -99,15 +99,19 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
         SharedPreferences prefs = Prefs.get(c);
         th = Themes.get(prefs.getInt(Prefs.THEME, 0));
         int ai = prefs.getInt(Prefs.ACCENT, 0);
-        accent = ai > 0 && ai < Themes.ACCENTS.length ? Themes.ACCENTS[ai] : th.accent;
-        chipBg = th.light ? 0x0F000000 : 0x14FFFFFF;
+        int ta = th.accent;
+        float[] hsv = new float[3];
+        Color.colorToHSV(ta, hsv);
+        // Colourless theme accents (white/grey) become the pill's neon blue so the panel matches it.
+        accent = ai > 0 && ai < Themes.ACCENTS.length ? Themes.ACCENTS[ai] : hsv[1] < 0.25f ? 0xFF2F7BFF : ta;
+        chipBg = th.light ? 0x12000000 : 0x12FFFFFF;
         android.app.KeyguardManager km = c.getSystemService(android.app.KeyguardManager.class);
         locked = km != null && km.isKeyguardLocked() && km.isDeviceSecure();
         setFocusable(true);
         setFocusableInTouchMode(true);
 
         dim = new View(c);
-        dim.setBackgroundColor(0x8C000000);
+        dim.setBackgroundColor(0xB3000000);
         dim.setOnClickListener(v -> close());
         LayoutParams dlp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         dlp.topMargin = topPx;
@@ -119,7 +123,7 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
 
         sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackground(round(th.island, 30));
+        sheet.setBackground(glassSheet());
         sheet.setElevation(16 * dp);
         sheet.setClickable(true);
         LayoutParams slp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
@@ -230,32 +234,32 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
         LinearLayout grid = new LinearLayout(c);
         grid.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        glp.topMargin = px(12);
+        glp.topMargin = px(18);
+        glp.bottomMargin = px(4);
         content.addView(grid, glp);
         LinearLayout row = null;
         for (int i = 0; i < 8; i++) {
             if (i % 4 == 0) {
                 row = new LinearLayout(c);
-                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(68));
-                if (i > 0) rl.topMargin = px(8);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                if (i > 0) rl.topMargin = px(14);
                 grid.addView(row, rl);
             }
             final int idx = i;
             LinearLayout tile = new LinearLayout(c);
             tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER);
-            IconView iv = new IconView(c, TILE_ICONS[i], th.iText, 8.5f);
-            tile.addView(iv, new LinearLayout.LayoutParams(px(28), px(28)));
+            tile.setGravity(Gravity.CENTER_HORIZONTAL);
+            Bubble iv = new Bubble(c, TILE_ICONS[i]);
+            tile.addView(iv, new LinearLayout.LayoutParams(px(58), px(58)));
             TextView lb = text(TILE_NAMES[i], 11, th.iSub, medium);
             lb.setSingleLine(true);
             lb.setEllipsize(TextUtils.TruncateAt.END);
-            lb.setPadding(px(4), px(5), px(4), 0);
-            tile.addView(lb);
-            tile.setOnClickListener(v -> onTile(idx));
-            tile.setOnLongClickListener(v -> onTileLong(idx));
-            pressable(tile);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
-            tl.setMargins(i % 4 == 0 ? 0 : px(4), 0, i % 4 == 3 ? 0 : px(4), 0);
+            lb.setGravity(Gravity.CENTER);
+            lb.setPadding(0, px(6), 0, 0);
+            tile.addView(lb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            iv.setOnClickListener(v -> { iv.pop(); onTile(idx); });
+            iv.setOnLongClickListener(v -> onTileLong(idx));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
             row.addView(tile, tl);
             tiles[i] = tile; tileIcons[i] = iv; tileLabels[i] = lb;
         }
@@ -412,10 +416,8 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
 
         boolean[] on = {IslandState.wifi, IslandState.bt, IslandState.torch, IslandState.dnd, IslandState.timerRunning(), false, false, false};
         for (int i = 0; i < 8; i++) {
-            int fg = on[i] ? (isLight(accent) ? 0xFF111111 : 0xFFFFFFFF) : th.iText;
-            tiles[i].setBackground(round(on[i] ? accent : chipBg, 20));
-            tileIcons[i].setColor(fg);
-            tileLabels[i].setTextColor(on[i] ? fg : th.iSub);
+            tileIcons[i].setOn(on[i]);
+            tileLabels[i].setTextColor(on[i] ? th.iText : th.iSub);
         }
         tileLabels[4].setText(IslandState.timerRunning() ? fmt(IslandState.timerEnd - IslandState.now()) : TILE_NAMES[4]);
 
@@ -706,7 +708,124 @@ public class PanelView extends FrameLayout implements IslandState.Listener {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(r * dp);
+        if (color == chipBg) g.setStroke(Math.max(1, px(0.8f)), th.light ? 0x14000000 : 0x1AFFFFFF);
         return g;
+    }
+
+    /** Frosted-glass sheet: translucent dark gradient, rim light and an accent haze in the corner. */
+    private android.graphics.drawable.Drawable glassSheet() {
+        final float rad = 30 * dp;
+        return new android.graphics.drawable.Drawable() {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.RectF r = new android.graphics.RectF();
+            android.graphics.Shader body, rim, haze, haze2;
+            int lw = -1, lh = -1;
+            @Override public void draw(Canvas c) {
+                android.graphics.Rect b = getBounds();
+                if (b.width() != lw || b.height() != lh) {
+                    lw = b.width(); lh = b.height();
+                    int base = th.light ? 0xF2F4F6FA : 0xEE101218;
+                    int base2 = th.light ? 0xF2E9ECF2 : 0xF2080A0E;
+                    body = new android.graphics.LinearGradient(0, 0, 0, lh, base, base2, android.graphics.Shader.TileMode.CLAMP);
+                    rim = new android.graphics.LinearGradient(0, 0, 0, lh, th.light ? 0x33000000 : 0x55FFFFFF, 0x0AFFFFFF, android.graphics.Shader.TileMode.CLAMP);
+                    haze = new android.graphics.RadialGradient(lw * 0.85f, 0, lw * 0.75f, (accent & 0xFFFFFF) | 0x30000000, 0, android.graphics.Shader.TileMode.CLAMP);
+                    haze2 = new android.graphics.RadialGradient(0, lh * 0.55f, lw * 0.7f, 0x18B06BFF, 0, android.graphics.Shader.TileMode.CLAMP);
+                }
+                r.set(b);
+                p.setStyle(Paint.Style.FILL);
+                p.setShader(body); c.drawRoundRect(r, rad, rad, p);
+                p.setShader(haze); c.drawRoundRect(r, rad, rad, p);
+                p.setShader(haze2); c.drawRoundRect(r, rad, rad, p);
+                p.setShader(rim); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.2f * dp);
+                r.inset(0.6f * dp, 0.6f * dp);
+                c.drawRoundRect(r, rad, rad, p);
+                p.setShader(null);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+            @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), rad); }
+        };
+    }
+
+    /**
+     * Glass bubble toggle: translucent sphere with specular highlight and rim; when on it fills
+     * with the accent, glows, and the colour change is animated. Tapping pops it with a spring.
+     */
+    private final class Bubble extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int type;
+        private float onT, onTarget;
+        private ValueAnimator anim;
+        private android.graphics.Shader shine;
+        private float shineR = -1;
+
+        Bubble(Context c, int type) {
+            super(c);
+            this.type = type;
+            setClickable(true);
+            setLayerType(LAYER_TYPE_HARDWARE, null);
+        }
+
+        void setOn(boolean on) {
+            float t = on ? 1 : 0;
+            if (t == onTarget) return;
+            onTarget = t;
+            if (anim != null) anim.cancel();
+            if (!isAttachedToWindow()) { onT = t; invalidate(); return; }
+            anim = ValueAnimator.ofFloat(onT, t);
+            anim.setDuration(320);
+            anim.setInterpolator(new DecelerateInterpolator(1.8f));
+            anim.addUpdateListener(a -> { onT = (float) a.getAnimatedValue(); invalidate(); });
+            anim.start();
+        }
+
+        void pop() {
+            animate().cancel();
+            setScaleX(0.86f); setScaleY(0.86f);
+            animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new android.view.animation.OvershootInterpolator(3.2f)).start();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start();
+            else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) animate().scaleX(1f).scaleY(1f).setDuration(200).start();
+            return super.onTouchEvent(e);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = Math.min(cx, cy) - 4 * dp;
+            // Outer glow when on
+            if (onT > 0.01f) {
+                p.setShader(new android.graphics.RadialGradient(cx, cy, r + 4 * dp, new int[]{(accent & 0xFFFFFF) | ((int) (onT * 110) << 24), 0}, new float[]{0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, r + 4 * dp, p);
+            }
+            // Body: glass when off, accent sphere when on
+            int off = th.light ? 0x16000000 : 0x1CFFFFFF;
+            int fill = Themes.lerp(off, accent, onT);
+            int deep = Themes.lerp(th.light ? 0x26000000 : 0x0AFFFFFF, darker(accent), onT);
+            p.setShader(new android.graphics.LinearGradient(cx, cy - r, cx, cy + r, fill, deep, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r, p);
+            // Specular highlight
+            if (shineR != r) {
+                shineR = r;
+                shine = new android.graphics.RadialGradient(cx - r * 0.35f, cy - r * 0.55f, r * 0.9f, new int[]{0x55FFFFFF, 0x10FFFFFF, 0}, new float[]{0, 0.4f, 1}, android.graphics.Shader.TileMode.CLAMP);
+            }
+            p.setShader(shine);
+            c.drawCircle(cx, cy, r, p);
+            p.setShader(null);
+            // Rim
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1f * dp);
+            p.setColor(Themes.lerp(th.light ? 0x22000000 : 0x33FFFFFF, 0x66FFFFFF, onT));
+            c.drawCircle(cx, cy, r - 0.5f * dp, p);
+            p.setStyle(Paint.Style.FILL);
+            int fg = Themes.lerp(th.iText, isLight(accent) ? 0xFF111111 : 0xFFFFFFFF, onT);
+            Icons.draw(c, p, type, cx, cy, r * 0.36f, fg, dp);
+        }
+    }
+
+    private static int darker(int c) {
+        return Color.rgb((int) (Color.red(c) * 0.55f), (int) (Color.green(c) * 0.55f), (int) (Color.blue(c) * 0.55f));
     }
 
     private int px(float v) { return Math.round(v * dp); }

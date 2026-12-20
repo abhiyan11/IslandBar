@@ -16,6 +16,10 @@ A complete replacement for Android's status bar and notification shade. Clean, m
 3. Android 13+: if a switch is greyed out, open **App info → ⋮ → Allow restricted settings**.
 
 ## What you get
+**Orb pill (default)**: the top of the screen is just one glass pill. A glowing orb (album art while music plays), a progress line (song progress, or battery level), and five neon dots. The dots dance to your actual music, and turn into an orange voice wave while an app uses the microphone (green while the camera is in use). Turn off "Orb pill only" in settings for the full status bar below.
+
+**Glass bubble panel**: swipe down or tap the pill. Futuristic glass sheet with glowing bubble toggles (Wi-Fi, Bluetooth, Torch, Focus, Timer, Screenshot, Lock, Settings), music, volume and notifications.
+
 **Status bar**: clock (optional seconds and date, with a rolling-digit animation), notification icons, Wi-Fi, signal with 4G/5G, battery (4 styles, charging and power-saver colours), Bluetooth, headphones, alarm, Do Not Disturb, silent/vibrate, VPN, airplane mode, privacy dots for camera and mic, optional network speed. Icons slide in and out when they change.
 
 **IslandBar panel** (replaces Android's notification shade): swipe down or tap the bar.

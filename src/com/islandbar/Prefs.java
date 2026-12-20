@@ -15,7 +15,7 @@ final class Prefs {
     static final String PEEKS = "peeks", CHARGING = "charging", PRIVACY = "privacy", ADAPTIVE = "adaptive", MEDIA = "media";
     // Behaviour
     static final String HIDE_FULL = "hideFull", SPLIT_SWIPE = "splitSwipe", TAP_CARD = "tapCard",
-        DOUBLE_LOCK = "doubleLock", HAPTICS = "haptics", ECO = "eco", AUTO_ECO = "autoEco", KEEP_ALIVE = "keepAlive", OWN_PANEL = "ownPanel";
+        DOUBLE_LOCK = "doubleLock", HAPTICS = "haptics", ECO = "eco", AUTO_ECO = "autoEco", KEEP_ALIVE = "keepAlive", OWN_PANEL = "ownPanel", MINIMAL = "minimal";
 
     static SharedPreferences get(Context c) {
         return c.getApplicationContext().getSharedPreferences("island", Context.MODE_PRIVATE);
